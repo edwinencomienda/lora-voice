@@ -1,0 +1,425 @@
+@import 'tailwindcss';
+
+/*
+ * One screen, one idea: LightWhisper's floating recording pill sits in the middle of the page
+ * and dictates. Behind it, a faint dot grid that fades out toward the edges.
+ * Apple system fonts only.
+ */
+
+:root {
+  --page: #f6f7f9;
+  --ink: #16181d;
+  --ink-soft: #5b6270;
+  --ink-faint: #8c93a0;
+  --blue: #2d6bef;
+  --blue-hover: #1f59d6;
+  --hairline: rgb(22 24 29 / 0.1);
+  --surface: #ffffff;
+  --dot: rgb(22 24 29 / 0.11);
+
+
+  --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif;
+  --display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, 'Segoe UI', sans-serif;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d0e11;
+    --ink: #f2f3f5;
+    --ink-soft: #a2a8b3;
+    --ink-faint: #6d7480;
+    --blue: #3b7bff;
+    --blue-hover: #2f6bf0;
+    --hairline: rgb(255 255 255 / 0.1);
+    --surface: #1b1d22;
+    --dot: rgb(255 255 255 / 0.09);
+
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  font-family: var(--sans);
+  background: var(--page);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Background: a quiet dot grid that fades out toward the edges ---------- */
+
+.page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse 70% 65% at 50% 52%, #000 20%, transparent 80%);
+  mask-image: radial-gradient(ellipse 70% 65% at 50% 52%, #000 20%, transparent 80%);
+}
+
+/* ---------- Page frame: one screen on laptops and desktops ---------- */
+
+.page {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+.page > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (min-width: 720px) and (min-height: 620px) {
+  .page {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: min(100% - 48px, 1200px);
+  height: 64px;
+  margin: 0 auto;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wordmark img {
+  border-radius: 5px;
+}
+
+.top nav {
+  display: flex;
+  gap: 6px;
+}
+
+.top nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.top nav a:hover {
+  background: var(--hairline);
+  color: var(--ink);
+}
+
+/* ---------- Stage ---------- */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(100% - 40px, 760px);
+  margin: 0 auto;
+  padding: 0 0 clamp(32px, 7vh, 72px);
+  text-align: center;
+}
+
+.app-icon {
+  display: block;
+  width: clamp(56px, 8vh, 72px);
+  height: auto;
+  filter: drop-shadow(0 8px 14px rgb(30 60 140 / 0.2));
+}
+
+.stage h1 {
+  margin: 14px 0 0;
+  font-family: var(--display);
+  font-size: clamp(2.3rem, 1.5rem + 2.4vw, 3.4rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+
+.tagline {
+  max-width: 25em;
+  margin: 12px 0 0;
+  font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.25rem);
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--ink-soft);
+}
+
+/* ---------- The demo: the floating pill and what it pastes ---------- */
+
+.demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: clamp(32px, 7vh, 64px) 0 0;
+}
+
+/* LightWhisper's recording pill, as the app draws it: always dark, live words on the right. */
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  min-width: 260px;
+  height: 60px;
+  padding: 0 26px 0 22px;
+  border-radius: 30px;
+  background: rgb(18 20 26 / 0.92);
+  color: #f4f6fa;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.14) inset,
+    0 1px 0 rgb(255 255 255 / 0.08) inset,
+    0 18px 40px -8px rgb(10 14 30 / 0.4),
+    0 4px 10px rgb(10 14 30 / 0.16);
+  transition: transform 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.pill.listening {
+  transform: scale(1.04);
+}
+
+.pill.pasted {
+  transform: scale(1);
+}
+
+.live {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live.hint {
+  color: rgb(244 246 250 / 0.6);
+}
+
+.bars {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+}
+
+.bars i {
+  display: block;
+  width: 3.5px;
+  height: 100%;
+  border-radius: 2px;
+  background: #fff;
+  transform: scaleY(0.22);
+}
+
+.bars.moving i {
+  animation: level 520ms ease-in-out infinite alternate;
+}
+
+@keyframes level {
+  from {
+    transform: scaleY(0.22);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.spinner {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid rgb(255 255 255 / 0.25);
+  border-top-color: #fff;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* The clean sentence, set like text that just landed at a cursor. */
+.result {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.4em;
+  margin: 22px 0 0;
+  font-family: var(--display);
+  font-size: clamp(1.25rem, 1rem + 0.8vw, 1.6rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  opacity: 0.35;
+  transition: opacity 300ms ease;
+}
+
+.result.shown {
+  opacity: 1;
+}
+
+.result-text:not(:empty) {
+  animation: land 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 3px;
+  border-radius: 1px;
+  background: var(--blue);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---------- Actions ---------- */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: clamp(28px, 6vh, 52px);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 0;
+  font: 500 15px/1 var(--sans);
+  cursor: pointer;
+}
+
+.button.primary {
+  background: var(--blue);
+  color: #fff;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.2) inset,
+    0 6px 16px rgb(45 107 239 / 0.28);
+}
+
+.button.primary:hover {
+  background: var(--blue-hover);
+}
+
+.fineprint {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 520px) {
+  .top nav a:first-child {
+    display: none;
+  }
+
+  .stage {
+    padding-top: 24px;
+  }
+
+  .pill {
+    min-width: 0;
+    width: 100%;
+    height: 54px;
+    padding: 0 20px 0 18px;
+    font-size: 16px;
+  }
+
+  .result {
+    min-height: 2.8em;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

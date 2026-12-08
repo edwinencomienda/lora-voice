@@ -1,0 +1,46 @@
+import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+
+import appCss from '../styles.css?url'
+
+const title = 'LightWhisper: dictation for Mac'
+const description =
+  'A free, open-source menu bar app for macOS. Press a shortcut, speak, and clean text is pasted at your cursor. Powered by AssemblyAI.'
+
+export const Route = createRootRoute({
+  head: () => ({
+    meta: [
+      { charSet: 'utf-8' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+      { title },
+      { name: 'description', content: description },
+      { name: 'color-scheme', content: 'light dark' },
+      { name: 'theme-color', content: '#e9eef5', media: '(prefers-color-scheme: light)' },
+      { name: 'theme-color', content: '#0e131d', media: '(prefers-color-scheme: dark)' },
+      { property: 'og:title', content: title },
+      { property: 'og:description', content: description },
+      { property: 'og:type', content: 'website' },
+      { property: 'og:image', content: '/app-icon.png' },
+    ],
+    links: [
+      { rel: 'stylesheet', href: appCss },
+      { rel: 'icon', type: 'image/png', href: '/favicon.png' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+    ],
+  }),
+  shellComponent: RootDocument,
+})
+
+function RootDocument({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  )
+}
