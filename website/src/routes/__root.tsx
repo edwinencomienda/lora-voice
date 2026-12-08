@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import appCss from '../styles.css?url'
 
-const title = 'LightWhisper: dictation for Mac'
+const title = 'Lora Voice: dictation for Mac'
 const description =
   'A free, open-source menu bar app for macOS. Press a shortcut, speak, and clean text is pasted at your cursor. Powered by AssemblyAI.'
 

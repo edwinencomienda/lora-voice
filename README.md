@@ -1,9 +1,9 @@
-# LightWhisper
+# Lora Voice
 
 Fast, accurate dictation for macOS, powered by the
 [AssemblyAI Dictation API](https://www.assemblyai.com/docs/dictation).
 
-Press a shortcut in any app, speak, and press it again. LightWhisper streams your voice to
+Press a shortcut in any app, speak, and press it again. Lora Voice streams your voice to
 AssemblyAI while you talk and pastes clean, punctuated text where your cursor is. AssemblyAI
 removes filler words and fixes self-corrections ("Tuesday, no wait, Wednesday") on its side,
 so there's no second AI pass and no extra API key.
@@ -25,19 +25,19 @@ so there's no second AI pass and no extra API key.
 ## Install from source
 
 ```sh
-git clone https://github.com/edwinencomienda/lightwhisper.git
-cd lightwhisper
+git clone https://github.com/edwinencomienda/lora-voice.git
+cd lora-voice
 make install        # builds a release .app and copies it to /Applications
-open /Applications/LightWhisper.app
+open "/Applications/Lora Voice.app"
 ```
 
 On first launch a short setup window walks you through three steps:
 
 1. **Connect AssemblyAI.** Paste your API key from the
-   [AssemblyAI dashboard](https://www.assemblyai.com/dashboard/api-keys). LightWhisper checks
+   [AssemblyAI dashboard](https://www.assemblyai.com/dashboard/api-keys). Lora Voice checks
    it with AssemblyAI before saving.
 2. **Allow microphone access.**
-3. **Allow Accessibility.** This lets your shortcut work in every app and lets LightWhisper
+3. **Allow Accessibility.** This lets your shortcut work in every app and lets Lora Voice
    paste into the focused text field.
 
 Each step ticks off as soon as it's done. You can reopen setup any time from the menu bar
@@ -47,15 +47,15 @@ icon → **Setup Guide…**.
 
 `make install` signs ad-hoc by default, so it works on any Mac without a certificate. macOS
 ties Microphone and Accessibility permission to the app's signature, so after rebuilding an
-ad-hoc build you may need to turn LightWhisper's Accessibility switch off and on again in
+ad-hoc build you may need to turn Lora Voice's Accessibility switch off and on again in
 System Settings → Privacy & Security.
 
 To keep permissions across rebuilds, sign with a stable identity:
 
 1. In Keychain Access, choose **Certificate Assistant → Create a Certificate…**, pick
-   **Code Signing** as the certificate type, and name it (for example `LightWhisper Dev`).
+   **Code Signing** as the certificate type, and name it (for example `Lora Voice Dev`).
 2. Copy `.env.example` to `.env` (it's git-ignored) and set
-   `CODESIGN_IDENTITY="LightWhisper Dev"`.
+   `CODESIGN_IDENTITY="Lora Voice Dev"`.
 3. Run `make install` again.
 
 ### Other make targets
@@ -66,12 +66,20 @@ To keep permissions across rebuilds, sign with a stable identity:
 | `make run` | Build and run the debug binary from the terminal (use this rather than `swift run`, which shows the legacy pre-macOS 26 look) |
 | `make dev` | Like `make run`, but signs with `CODESIGN_IDENTITY` first |
 | `make run-app` | Build the release `.app` in `.build/` and open it |
+| `make icon` | Regenerate `AppIcon.icns` from `tools/app-icon/logo.svg` |
 | `make sign`, `make dmg`, `make prod` | Developer ID signing, notarization, and DMG (needs `.env.prod`; see `.env.example`) |
 
-## Using LightWhisper
+### Upgrading from LightWhisper
 
-The default shortcut is **⌥Space**. LightWhisper lives in the menu bar (waveform icon), which
-also has **Paste Last Transcript**, the microphone picker, sound effects, and Start at Login.
+Lora Voice was called LightWhisper. On first launch it brings over your settings, history,
+recordings, and API key automatically. Because the app has a new identity, macOS asks for
+Microphone and Accessibility access again, and you need to turn **Start at Login** back on if
+you used it. You can then delete `/Applications/LightWhisper.app`.
+
+## Using Lora Voice
+
+The default shortcut is **⌥Space**. Lora Voice lives in the menu bar as its logo, a circle with an L cut out of it. The icon turns
+purple while you're recording. The menu also has **Paste Last Transcript**, the microphone picker, sound effects, and Start at Login.
 
 - **Toggle** (default): press to start, press again to stop and paste.
 - **Hold**: record while the shortcut is held.
@@ -101,7 +109,7 @@ Settings save as you change them. Open them from the menu bar icon → **Setting
 ### Microphone
 
 - **Use system default** follows the macOS input device.
-- **Priority list**: drag your microphones into order. LightWhisper uses the first one that's
+- **Priority list**: drag your microphones into order. Lora Voice uses the first one that's
   connected, so unplugging a desk mic falls back to the next one automatically. Only physical
   inputs are listed; virtual and aggregate devices are hidden.
 - **Keep microphone warm** keeps the input open for a while after a recording, so the next one
@@ -116,9 +124,9 @@ Shortcut → indicator + mic capture → audio streamed to AssemblyAI while you 
         → stop → AssemblyAI returns formatted text → light local cleanup → paste
 ```
 
-LightWhisper sends each recording to AssemblyAI's live dictation endpoint as one streamed
+Lora Voice sends each recording to AssemblyAI's live dictation endpoint as one streamed
 upload. The request includes your vocabulary (`keyterms_prompt`), your topic (`stt_prompt`), and
-a short formatting instruction (`llm_instruction`, in `rewrite_mode: fast`). Locally, LightWhisper only
+a short formatting instruction (`llm_instruction`, in `rewrite_mode: fast`). Locally, Lora Voice only
 tidies whitespace and drops a trailing period before pasting. It restores your clipboard
 afterwards.
 
@@ -129,21 +137,21 @@ is English-only for now.
 
 - Audio and your vocabulary and topic are sent to AssemblyAI only while you dictate. Nothing
   else leaves your Mac. There's no telemetry.
-- Your API key is stored in `~/Library/Application Support/LightWhisper/`, encrypted with a key
+- Your API key is stored in `~/Library/Application Support/Lora Voice/`, encrypted with a key
   derived from this Mac's hardware ID. That prevents casual exposure, for example in a copied
   backup, but it doesn't protect against other software running as your user. Use a dedicated
   AssemblyAI key and revoke it from the dashboard if you think it has leaked.
-- History (up to 100 transcripts) is stored in LightWhisper's preferences. The 10 most recent
-  recordings are saved as WAV files in `~/Library/Application Support/LightWhisper/Recordings/`.
+- History (up to 100 transcripts) is stored in Lora Voice's preferences. The 10 most recent
+  recordings are saved as WAV files in `~/Library/Application Support/Lora Voice/Recordings/`.
   Delete history entries from **Settings → Home**.
 
 ## Project layout
 
 ```
-Sources/LightWhisper/        App: menu bar, recording, AssemblyAI client, settings, onboarding
-Sources/LightWhisperCore/    Pure, unit-tested logic (shortcuts, text cleanup, audio helpers)
-Tests/LightWhisperTests/     XCTest suite (swift test)
-tools/                       Local diagnostics and prompt evaluation scripts
+Sources/LoraVoice/           App: menu bar, recording, AssemblyAI client, settings, onboarding
+Sources/LoraVoiceCore/       Pure, unit-tested logic (shortcuts, text cleanup, audio helpers)
+Tests/LoraVoiceTests/        XCTest suite (swift test)
+tools/                       Local diagnostics, prompt evaluation, and the app icon source (tools/app-icon)
 website/                     Landing page (TanStack Start on Cloudflare Workers)
 ```
 

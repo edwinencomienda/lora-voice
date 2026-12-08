@@ -1,12 +1,14 @@
-APP_NAME = LightWhisper
-BUNDLE_ID = com.edwinencomienda.lightwhisper
+APP_NAME = LoraVoice
+# Name of the installed app in /Applications (the executable and SwiftPM target stay LoraVoice).
+APP_DISPLAY_NAME = Lora Voice
+BUNDLE_ID = com.edwinencomienda.loravoice
 BUILD_DIR = .build
 APP_BUNDLE = $(BUILD_DIR)/$(APP_NAME).app
 DEBUG_BIN = $(BUILD_DIR)/debug/$(APP_NAME)
 RELEASE_BIN = $(BUILD_DIR)/release/$(APP_NAME)
 INSTALL_DIR = /Applications
-PLIST = Sources/LightWhisper/Resources/Info.plist
-ENTITLEMENTS = Sources/LightWhisper/Resources/LightWhisper.entitlements
+PLIST = Sources/LoraVoice/Resources/Info.plist
+ENTITLEMENTS = Sources/LoraVoice/Resources/LoraVoice.entitlements
 
 # Load .env file if it exists (for development signing configuration)
 ifneq (,$(wildcard .env))
@@ -33,7 +35,7 @@ define stamp_sdk
 	fi
 endef
 
-.PHONY: build dev release bundle run run-app install sign dmg prod clean
+.PHONY: build dev release bundle run run-app install sign dmg prod clean icon
 
 build:
 	@echo "Building $(APP_NAME) (debug)..."
@@ -55,14 +57,14 @@ bundle: release
 	$(call stamp_sdk,$(APP_BUNDLE)/Contents/MacOS/$(APP_NAME))
 	@cp $(PLIST) $(APP_BUNDLE)/Contents/Info.plist
 	@# Copy SPM resource bundle into Contents/Resources (the only code-signable location).
-	@# Bundle.lightWhisperResources resolves it there at runtime instead of Bundle.module,
+	@# Bundle.loraVoiceResources resolves it there at runtime instead of Bundle.module,
 	@# which would only check the unsignable .app root and trap on launch off the build host.
 	@if [ -d "$(BUILD_DIR)/release/$(APP_NAME)_$(APP_NAME).bundle" ]; then \
 		rsync -a "$(BUILD_DIR)/release/$(APP_NAME)_$(APP_NAME).bundle" $(APP_BUNDLE)/Contents/Resources/; \
 	fi
 	@# Copy icon if it exists
-	@if [ -f "Sources/LightWhisper/Resources/AppIcon.icns" ]; then \
-		cp Sources/LightWhisper/Resources/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/AppIcon.icns; \
+	@if [ -f "Sources/LoraVoice/Resources/AppIcon.icns" ]; then \
+		cp Sources/LoraVoice/Resources/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/AppIcon.icns; \
 	fi
 	@codesign --force --deep --sign "$(CODESIGN_IDENTITY)" --identifier $(BUNDLE_ID) --entitlements $(ENTITLEMENTS) $(APP_BUNDLE)
 	@echo "Created $(APP_BUNDLE)"
@@ -84,10 +86,10 @@ dev:
 install: bundle
 	@echo "Installing to $(INSTALL_DIR)..."
 	@echo "Using code signing identity: '$(CODESIGN_IDENTITY)'"
-	@mkdir -p "$(INSTALL_DIR)/$(APP_NAME).app"
-	@rsync -a --delete $(APP_BUNDLE)/ "$(INSTALL_DIR)/$(APP_NAME).app/"
-	@codesign --force --deep --sign "$(CODESIGN_IDENTITY)" --identifier $(BUNDLE_ID) --entitlements $(ENTITLEMENTS) "$(INSTALL_DIR)/$(APP_NAME).app"
-	@echo "Installed $(APP_NAME).app to $(INSTALL_DIR)"
+	@mkdir -p "$(INSTALL_DIR)/$(APP_DISPLAY_NAME).app"
+	@rsync -a --delete $(APP_BUNDLE)/ "$(INSTALL_DIR)/$(APP_DISPLAY_NAME).app/"
+	@codesign --force --deep --sign "$(CODESIGN_IDENTITY)" --identifier $(BUNDLE_ID) --entitlements $(ENTITLEMENTS) "$(INSTALL_DIR)/$(APP_DISPLAY_NAME).app"
+	@echo "Installed $(APP_DISPLAY_NAME).app to $(INSTALL_DIR)"
 
 # Code sign with Developer ID + notarize for distribution
 # Requires .env.prod file with SIGN_IDENTITY, APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER, APPLE_TEAM_ID
@@ -119,8 +121,8 @@ sign: release
 	@if [ -d "$(BUILD_DIR)/release/$(APP_NAME)_$(APP_NAME).bundle" ]; then \
 		rsync -a "$(BUILD_DIR)/release/$(APP_NAME)_$(APP_NAME).bundle" $(APP_BUNDLE)/Contents/Resources/; \
 	fi
-	@if [ -f "Sources/LightWhisper/Resources/AppIcon.icns" ]; then \
-		cp Sources/LightWhisper/Resources/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/AppIcon.icns; \
+	@if [ -f "Sources/LoraVoice/Resources/AppIcon.icns" ]; then \
+		cp Sources/LoraVoice/Resources/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/AppIcon.icns; \
 	fi
 	@echo "==> Signing app with Developer ID..."
 	@codesign --force --options runtime \
@@ -158,10 +160,10 @@ dmg:
 	@echo "==> Creating DMG..."
 	@rm -rf $(BUILD_DIR)/dmg-staging
 	@mkdir -p $(BUILD_DIR)/dmg-staging
-	@cp -R $(APP_BUNDLE) $(BUILD_DIR)/dmg-staging/
+	@cp -R $(APP_BUNDLE) "$(BUILD_DIR)/dmg-staging/$(APP_DISPLAY_NAME).app"
 	@ln -s /Applications $(BUILD_DIR)/dmg-staging/Applications
 	@rm -f $(BUILD_DIR)/$(APP_NAME).dmg
-	@hdiutil create -volname "$(APP_NAME)" \
+	@hdiutil create -volname "$(APP_DISPLAY_NAME)" \
 		-srcfolder $(BUILD_DIR)/dmg-staging \
 		-ov -format UDZO \
 		$(BUILD_DIR)/$(APP_NAME).dmg
@@ -174,3 +176,8 @@ run-app: bundle
 clean:
 	@swift package clean
 	@rm -rf $(APP_BUNDLE) $(BUILD_DIR)/$(APP_NAME).zip $(BUILD_DIR)/$(APP_NAME).dmg
+
+# Regenerate the app icon from tools/app-icon/logo.svg (macOS 26 tile shape, 8-bit sRGB).
+icon:
+	@swift tools/app-icon/make-app-icon.swift --logo tools/app-icon/logo.svg \
+		--out Sources/LoraVoice/Resources/AppIcon.icns --background "#F6F4FA" --logo-width 600

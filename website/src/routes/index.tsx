@@ -3,12 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 export const Route = createFileRoute('/')({ component: Home })
 
-const REPO_URL = 'https://github.com/edwinencomienda/lightwhisper'
+const REPO_URL = 'https://github.com/edwinencomienda/lora-voice'
 const SETUP_URL = `${REPO_URL}#install-from-source`
 
 /**
  * What someone says (shown live in the floating pill, ums and all) and the clean sentence
- * LightWhisper pastes at their cursor.
+ * Lora Voice pastes at their cursor.
  */
 const PHRASES = [
   {
@@ -86,7 +86,7 @@ function Home() {
       <header className="top">
         <a className="wordmark" href="/">
           <img src="/favicon.png" alt="" width={22} height={22} />
-          LightWhisper
+          Lora Voice
         </a>
         <nav aria-label="Main">
           <a href={SETUP_URL}>Setup guide</a>
@@ -99,7 +99,7 @@ function Home() {
 
       <main className="stage">
         <img className="app-icon" src="/app-icon.png" alt="" width={72} height={72} />
-        <h1>LightWhisper</h1>
+        <h1>Lora Voice</h1>
         <p className="tagline">
           Dictation for your Mac. Speak in any app, and clean, punctuated text lands at your cursor.
         </p>
@@ -115,7 +115,7 @@ function Home() {
             <span className="caret" />
           </p>
           <figcaption className="sr-only">
-            Someone says “can you uh test it on Tuesday, no wait, Wednesday” and LightWhisper
+            Someone says “can you uh test it on Tuesday, no wait, Wednesday” and Lora Voice
             pastes “Can you test it on Wednesday?” at the cursor.
           </figcaption>
         </figure>
@@ -134,7 +134,7 @@ function Home() {
   )
 }
 
-/** The pill's contents, as LightWhisper's recording indicator draws them. */
+/** The pill's contents, as Lora Voice's recording indicator draws them. */
 function PillContent({ phase, spoken }: { phase: Phase; spoken: string }) {
   if (phase === 'transcribing') {
     return (

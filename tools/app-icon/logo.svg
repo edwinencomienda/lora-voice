@@ -1,0 +1,10 @@
+<!-- Lora Voice logo: a flat #8A84F3 circle with a rounded L cut out of it. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <defs>
+    <mask id="l-cut">
+      <rect width="600" height="600" fill="#fff"/>
+      <path d="M228 -40 V288 A90 90 0 0 0 318 378 H660" fill="none" stroke="#000" stroke-width="54"/>
+    </mask>
+  </defs>
+  <circle cx="300" cy="300" r="300" fill="#8A84F3" mask="url(#l-cut)"/>
+</svg>

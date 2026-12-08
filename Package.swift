@@ -3,30 +3,30 @@
 import PackageDescription
 
 let package = Package(
-    name: "LightWhisper",
+    name: "LoraVoice",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "LightWhisper", targets: ["LightWhisper"])
+        .executable(name: "LoraVoice", targets: ["LoraVoice"])
     ],
     targets: [
         .target(
-            name: "LightWhisperCore",
-            path: "Sources/LightWhisperCore",
+            name: "LoraVoiceCore",
+            path: "Sources/LoraVoiceCore",
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]
         ),
         .executableTarget(
-            name: "LightWhisper",
+            name: "LoraVoice",
             dependencies: [
-                "LightWhisperCore"
+                "LoraVoiceCore"
             ],
-            path: "Sources/LightWhisper",
+            path: "Sources/LoraVoice",
             exclude: [
                 "Resources/Info.plist",
-                "Resources/LightWhisper.entitlements"
+                "Resources/LoraVoice.entitlements"
             ],
             resources: [
                 .copy("Resources")
@@ -38,9 +38,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "LightWhisperTests",
-            dependencies: ["LightWhisperCore"],
-            path: "Tests/LightWhisperTests"
+            name: "LoraVoiceTests",
+            dependencies: ["LoraVoiceCore"],
+            path: "Tests/LoraVoiceTests"
         )
     ]
 )

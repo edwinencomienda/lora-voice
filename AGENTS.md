@@ -1,11 +1,11 @@
-# AGENTS.md — LightWhisper
+# AGENTS.md — Lora Voice
 
 Project-local instructions for AI agents working in this repo.
 
 ## Reinstall the app after code changes (Must do)
 
-After changing app code, run `make install` so `/Applications/LightWhisper.app`
-contains the current build. Check whether LightWhisper is running before replacing
+After changing app code, run `make install` so `/Applications/Lora Voice.app`
+contains the current build. Check whether Lora Voice is running before replacing
 it. If it was running, stop it and relaunch the installed app after installation;
 confirm that it starts successfully. If it was not running, leave it stopped.
 
@@ -35,7 +35,7 @@ speech. Distinguish provider output from the final pasted text when diagnosing c
 
 ## Scope
 
-LightWhisper is open source and uses one engine: the AssemblyAI Dictation API
+Lora Voice is open source and uses one engine: the AssemblyAI Dictation API
 (`AssemblyAIDictationTranscriber`). AssemblyAI does the formatting/rewrite, so there is no
 separate AI post-processing step; don't reintroduce other providers or a cleanup LLM.
 `PostProcessingStatus` keeps legacy cases only so old saved history still decodes.

@@ -11,14 +11,14 @@ Before editing files for a substantial task:
 
 ## Project Context
 
-One-screen landing page for LightWhisper, the free, open-source macOS dictation app powered by
+One-screen landing page for Lora Voice, the free, open-source macOS dictation app powered by
 AssemblyAI. Lives in `website/` inside the main Swift app repo.
 
 ### Stack
 
 - TanStack Start (React 19) + TanStack Router, file-based routes in `src/routes/`
 - Tailwind CSS v4 is installed, but the page is styled with plain CSS tokens in `src/styles.css`
-- Cloudflare Workers deployment via `@cloudflare/vite-plugin` + `wrangler.jsonc` (worker name: `lightwhisper-website`)
+- Cloudflare Workers deployment via `@cloudflare/vite-plugin` + `wrangler.jsonc` (worker name: `lora-voice-website`)
 - Package manager: bun
 
 ### Commands
@@ -32,7 +32,7 @@ AssemblyAI. Lives in `website/` inside the main Swift app repo.
 
 - One centered column: app icon, name, tagline, the demo, GitHub button. It fits one screen
   from 720×620 up; smaller screens scroll instead of clipping.
-- The demo is LightWhisper's own floating recording pill, large and centered. It shows the
+- The demo is Lora Voice's own floating recording pill, large and centered. It shows the
   raw speech (ums included), then "Transcribing…", then "Pasted", and the clean sentence lands
   below it at a blinking caret. Edit `PHRASES` to change it. It loops on its own (no replay
   button, so GitHub is the only call to action) and never uses the microphone. With reduced
@@ -42,7 +42,7 @@ AssemblyAI. Lives in `website/` inside the main Swift app repo.
   around the pill) were tried and read as messy.
 - Apple system fonts only (SF Pro). Don't add web fonts.
 - Light/dark follows `prefers-color-scheme`; there's no theme toggle.
-- The app icon comes from `../Sources/LightWhisper/Resources/AppIcon.icns`
+- The app icon comes from `../Sources/LoraVoice/Resources/AppIcon.icns`
   (`public/app-icon.png`, `favicon.png`, `apple-touch-icon.png`).
 - There's no GitHub release yet, so the main button opens the repo and "Setup guide" links to
   the README's install steps. Point the button at the release once one exists.

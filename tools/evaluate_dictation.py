@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = 'Sources/LightWhisper/Transcription/AssemblyAIDictationTranscriber.swift'
+SOURCE = 'Sources/LoraVoice/Transcription/AssemblyAIDictationTranscriber.swift'
 CASES = [
     ('filler', "So yeah, let's work on this project.", ["let's work on this project"], ['so yeah'], False),
     ('question', 'All right, so how am I supposed to test it out?', ['how am i supposed to test it out'], ['all right'], True),
@@ -31,7 +31,7 @@ def prompt(source):
     return '\n'.join(line.strip() for line in match.group(1).splitlines())
 
 def request(key, instruction, audio):
-    boundary = 'LightWhisperEvaluationBoundary'
+    boundary = 'LoraVoiceEvaluationBoundary'
     config = json.dumps({'llm_instruction': instruction, 'rewrite_mode': 'fast'}).encode()
     body = (f'--{boundary}\r\nContent-Disposition: form-data; name="config"\r\nContent-Type: application/json\r\n\r\n'.encode() + config +
             f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="audio"; filename="audio.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode() + audio + f'\r\n--{boundary}--\r\n'.encode())

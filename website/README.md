@@ -1,6 +1,6 @@
-# LightWhisper website
+# Lora Voice website
 
-The one-screen landing page for [LightWhisper](../README.md), built with TanStack Start and
+The one-screen landing page for [Lora Voice](../README.md), built with TanStack Start and
 deployed to Cloudflare Workers.
 
 ```sh
@@ -12,4 +12,4 @@ bun run deploy   # build + wrangler deploy (needs `wrangler login` or CLOUDFLARE
 
 The page lives in `src/routes/index.tsx`, and all styling is in `src/styles.css`. To change the dictation
 demo, edit `PHRASES`: `spoken` is what the person says (shown live in the recording pill) and
-`written` is the clean sentence LightWhisper pastes.
+`written` is the clean sentence Lora Voice pastes.

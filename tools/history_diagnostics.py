@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read saved LightWhisper history as JSON, newest first, for local diagnosis."""
+"""Read saved Lora Voice history as JSON, newest first, for local diagnosis."""
 import argparse
 import datetime
 import json
@@ -7,7 +7,13 @@ import plistlib
 import sys
 from pathlib import Path
 
-PREFERENCES = Path.home() / 'Library/Preferences/com.edwinencomienda.lightwhisper.plist'
+PREFERENCES_DIR = Path.home() / 'Library/Preferences'
+# Settings live under the current bundle ID; before the rename to Lora Voice they used the old one.
+PREFERENCES = next(
+    (path for path in (PREFERENCES_DIR / 'com.edwinencomienda.loravoice.plist',
+                       PREFERENCES_DIR / 'com.edwinencomienda.lightwhisper.plist') if path.exists()),
+    PREFERENCES_DIR / 'com.edwinencomienda.loravoice.plist',
+)
 FIELDS = ('id', 'transcript', 'rawTranscript', 'modelName', 'postProcessingStatus',
           'audioDurationSeconds', 'transcriptionMilliseconds', 'totalToPasteMilliseconds',
           'diagnostics')

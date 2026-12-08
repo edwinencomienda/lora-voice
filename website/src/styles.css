@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * One screen, one idea: LightWhisper's floating recording pill sits in the middle of the page
+ * One screen, one idea: Lora Voice's floating recording pill sits in the middle of the page
  * and dictates. Behind it, a faint dot grid that fades out toward the edges.
  * Apple system fonts only.
  */
@@ -202,7 +202,7 @@ a {
   margin: clamp(32px, 7vh, 64px) 0 0;
 }
 
-/* LightWhisper's recording pill, as the app draws it: always dark, live words on the right. */
+/* Lora Voice's recording pill, as the app draws it: always dark, live words on the right. */
 .pill {
   display: flex;
   align-items: center;
