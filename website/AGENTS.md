@@ -18,14 +18,15 @@ AssemblyAI. Lives in `website/` inside the main Swift app repo.
 
 - TanStack Start (React 19) + TanStack Router, file-based routes in `src/routes/`
 - Tailwind CSS v4 is installed, but the page is styled with plain CSS tokens in `src/styles.css`
-- Cloudflare Workers deployment via `@cloudflare/vite-plugin` + `wrangler.jsonc` (worker name: `lora-voice-website`)
+- Default build is a prerendered static site in `dist/client` (used for Laravel Cloud)
+- Cloudflare Workers deployment via `@cloudflare/vite-plugin` + `wrangler.jsonc` (worker name: `lora-voice-website`), loaded only when `CLOUDFLARE=1`
 - Package manager: bun
 
 ### Commands
 
 - `bun run dev`: dev server on port 3000
-- `bun run build`: production build
-- `bun run deploy`: build + `wrangler deploy` (requires `wrangler login` or `CLOUDFLARE_API_TOKEN`)
+- `bun run build`: static production build (prerendered HTML in `dist/client`)
+- `bun run deploy`: Cloudflare build (`CLOUDFLARE=1`) + `wrangler deploy` (requires `wrangler login` or `CLOUDFLARE_API_TOKEN`)
 - `bun run generate-routes`: regenerate `src/routeTree.gen.ts` after adding/removing routes
 
 ### Design decisions
