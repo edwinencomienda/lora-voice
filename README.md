@@ -1,12 +1,43 @@
-# Lora Voice
+<p align="center">
+  <img src="website/public/app-icon.png" alt="Lora Voice logo" width="128" height="128">
+</p>
 
-Fast, accurate dictation for macOS, powered by the
-[AssemblyAI Dictation API](https://www.assemblyai.com/docs/dictation).
+<h1 align="center">Lora Voice</h1>
+
+<p align="center">
+  Fast, accurate dictation for macOS, powered by the
+  <a href="https://www.assemblyai.com/docs/dictation">AssemblyAI Dictation API</a>.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8A84F3" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-8A84F3" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/Swift-6-8A84F3" alt="Swift 6">
+  <a href="https://github.com/edwinencomienda/lora-voice/pulls"><img src="https://img.shields.io/badge/PRs-welcome-8A84F3" alt="Pull requests welcome"></a>
+</p>
 
 Press a shortcut in any app, speak, and press it again. Lora Voice streams your voice to
 AssemblyAI while you talk and pastes clean, punctuated text where your cursor is. AssemblyAI
 removes filler words and fixes self-corrections ("Tuesday, no wait, Wednesday") on its side,
 so there's no second AI pass and no extra API key.
+
+Lora Voice is free and open source. You bring your own AssemblyAI key and pay AssemblyAI
+directly for what you use.
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Install from source](#install-from-source)
+- [Using Lora Voice](#using-lora-voice)
+- [Settings](#settings)
+- [How it works](#how-it-works)
+- [Privacy and security](#privacy-and-security)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Features
 
 - Native SwiftUI menu bar app with no dependencies beyond Apple frameworks
 - Audio streams to AssemblyAI while you speak, so text is ready almost as soon as you stop
@@ -14,6 +45,7 @@ so there's no second AI pass and no extra API key.
 - Left/right modifier shortcuts (for example right ⌘), with Toggle, Hold, or Auto behavior
 - Microphone priority list with automatic fallback when a mic is unplugged
 - Local history of your last 100 dictations, with playback of the last 10 recordings
+- No telemetry: nothing leaves your Mac except the audio you dictate
 
 ## Requirements
 
@@ -58,17 +90,6 @@ To keep permissions across rebuilds, sign with a stable identity:
    `CODESIGN_IDENTITY="Lora Voice Dev"`.
 3. Run `make install` again.
 
-### Other make targets
-
-| Command | What it does |
-| --- | --- |
-| `swift build` / `swift test` | Debug build / run the test suite |
-| `make run` | Build and run the debug binary from the terminal (use this rather than `swift run`, which shows the legacy pre-macOS 26 look) |
-| `make dev` | Like `make run`, but signs with `CODESIGN_IDENTITY` first |
-| `make run-app` | Build the release `.app` in `.build/` and open it |
-| `make icon` | Regenerate `AppIcon.icns` from `tools/app-icon/logo.svg` |
-| `make sign`, `make dmg`, `make prod` | Developer ID signing, notarization, and DMG (needs `.env.prod`; see `.env.example`) |
-
 ### Upgrading from LightWhisper
 
 Lora Voice was called LightWhisper. On first launch it brings over your settings, history,
@@ -78,8 +99,9 @@ you used it. You can then delete `/Applications/LightWhisper.app`.
 
 ## Using Lora Voice
 
-The default shortcut is **⌥Space**. Lora Voice lives in the menu bar as its logo, a circle with an L cut out of it. The icon turns
-purple while you're recording. The menu also has **Paste Last Transcript**, the microphone picker, sound effects, and Start at Login.
+The default shortcut is **⌥Space**. Lora Voice lives in the menu bar as its logo, a circle with
+an L cut out of it. The icon turns purple while you're recording. The menu also has **Paste Last
+Transcript**, the microphone picker, sound effects, and Start at Login.
 
 - **Toggle** (default): press to start, press again to stop and paste.
 - **Hold**: record while the shortcut is held.
@@ -145,7 +167,31 @@ is English-only for now.
   recordings are saved as WAV files in `~/Library/Application Support/Lora Voice/Recordings/`.
   Delete history entries from **Settings → Home**.
 
-## Project layout
+### Reporting a vulnerability
+
+Please don't open a public issue for security problems. Report them privately through
+[GitHub's private vulnerability reporting](https://github.com/edwinencomienda/lora-voice/security/advisories/new)
+(the repository's **Security** tab → **Report a vulnerability**).
+
+## Development
+
+```sh
+swift build         # debug build
+swift test          # run the test suite
+make run            # build and run the debug binary from the terminal
+```
+
+| Command | What it does |
+| --- | --- |
+| `swift build` / `swift test` | Debug build / run the test suite |
+| `make run` | Build and run the debug binary from the terminal (use this rather than `swift run`, which shows the legacy pre-macOS 26 look) |
+| `make dev` | Like `make run`, but signs with `CODESIGN_IDENTITY` first |
+| `make run-app` | Build the release `.app` in `.build/` and open it |
+| `make install` | Build the release `.app` and copy it to `/Applications` |
+| `make icon` | Regenerate `AppIcon.icns` from `tools/app-icon/logo.svg` |
+| `make sign`, `make dmg`, `make prod` | Developer ID signing, notarization, and DMG (needs `.env.prod`; see `.env.example`) |
+
+### Project layout
 
 ```
 Sources/LoraVoice/           App: menu bar, recording, AssemblyAI client, settings, onboarding
@@ -157,5 +203,22 @@ website/                     Landing page (TanStack Start on Cloudflare Workers)
 
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a PR, run `swift build` and `swift test`.
-Never commit API keys or `.env` files.
+Contributions are welcome, from typo fixes to new features.
+
+- **Found a bug or have an idea?** [Open an issue](https://github.com/edwinencomienda/lora-voice/issues)
+  with your macOS version, what you did, and what you expected. For bigger changes, open an
+  issue first so we can agree on the approach.
+- **Sending a pull request:**
+  1. Fork the repo and create a branch from `main`.
+  2. Keep the change focused, and add or update tests in `Tests/LoraVoiceTests` for logic changes.
+  3. Run `swift build` and `swift test` before opening the PR.
+  4. Update this README if you change user-facing behavior or settings.
+  5. Describe what changed and why, and add a screenshot for UI changes.
+- **Keep secrets out.** Never commit API keys, `.env` files, certificates, or recordings.
+  Only add assets you have the right to share (original work or compatible licenses).
+
+## License
+
+Lora Voice is released under the [MIT License](LICENSE).
+
+Lora Voice is an independent project and isn't affiliated with or endorsed by AssemblyAI.
