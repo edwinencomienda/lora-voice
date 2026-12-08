@@ -778,7 +778,7 @@ final class AudioRecorder {
         return directory
     }
 
-    private func requestMicrophoneAccessIfNeeded() async throws {
+    func requestMicrophoneAccessIfNeeded() async throws {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             return

@@ -17,6 +17,9 @@ final class HotKeyManager {
     private let onPushToTalkPress: () -> Void
     private let onPushToTalkDoubleTap: () -> Void
     private let onPushToTalkRelease: () -> Void
+    /// Called on an Escape key-down that isn't a configured shortcut. Returns true when it
+    /// canceled something, in which case Escape is swallowed so the focused app never sees it.
+    private let onEscape: () -> Bool
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var cachedShortcuts: [KeyboardShortcut] = [.defaultShortcut]
@@ -36,13 +39,15 @@ final class HotKeyManager {
         onTrigger: @escaping () -> Void,
         onPushToTalkPress: @escaping () -> Void = {},
         onPushToTalkDoubleTap: @escaping () -> Void = {},
-        onPushToTalkRelease: @escaping () -> Void = {}
+        onPushToTalkRelease: @escaping () -> Void = {},
+        onEscape: @escaping () -> Bool = { false }
     ) {
         self.shortcutStore = shortcutStore
         self.onTrigger = onTrigger
         self.onPushToTalkPress = onPushToTalkPress
         self.onPushToTalkDoubleTap = onPushToTalkDoubleTap
         self.onPushToTalkRelease = onPushToTalkRelease
+        self.onEscape = onEscape
     }
 
     deinit {
@@ -214,6 +219,14 @@ final class HotKeyManager {
             if let shortcut = cachedShortcuts.first(where: { $0.keyCode == keyCode && $0.modifiersMatch(active: active) }) {
                 swallowedKeyCode = keyCode
                 pressShortcut(shortcut, timestamp: event.timestamp)
+                return nil
+            }
+
+            // Escape cancels dictation. It lives in this tap (rather than a separate one) so it
+            // gets the same Accessibility retry: a tap created before access is granted fails,
+            // and Escape would otherwise stay dead until the app relaunched.
+            if keyCode == UInt32(kVK_Escape), onEscape() {
+                swallowedKeyCode = keyCode
                 return nil
             }
 

@@ -37,8 +37,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var lastToggleDate: Date?
     private let minimumToggleInterval: TimeInterval = 0.75
     private var localEscapeMonitor: Any?
-    private var escapeEventTap: CFMachPort?
-    private var escapeRunLoopSource: CFRunLoopSource?
     private var isProcessingRecording = false
     private var isStartingRecording = false
     private var activeProcessingOperationID: UUID?
@@ -78,6 +76,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     return
                 }
                 self.handlePushToTalkReleased()
+            },
+            onEscape: { [weak self] in
+                guard let self, self.hasActiveDictationOperation else { return false }
+                self.cancelRecording()
+                return true
             }
         )
         hotKeyManager?.register()
@@ -341,10 +344,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return
         }
 
+        let runID = recordingStatus.recordingRunID
         Task { @MainActor in
             defer { isStartingRecording = false }
 
             do {
+                try await recorder.requestMicrophoneAccessIfNeeded()
+                // Escape may have canceled while the permission prompt was up.
+                guard isStartingRecording, recordingStatus.recordingRunID == runID else { return }
                 try await recorder.start(inputDeviceUID: inputDeviceUID)
                 let elapsed = Double(DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000
                 lastMicStartMs = (elapsed * 10).rounded() / 10
@@ -1196,12 +1203,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func quit() {
-        if let escapeRunLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), escapeRunLoopSource, .commonModes)
-        }
-        if let escapeEventTap {
-            CGEvent.tapEnable(tap: escapeEventTap, enable: false)
-        }
         if let localEscapeMonitor {
             NSEvent.removeMonitor(localEscapeMonitor)
         }
@@ -1210,12 +1211,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func installEscapeMonitor() {
-        // A global NSEvent monitor can only observe Escape — it can't stop the focused
-        // app from also receiving it. A CGEventTap can swallow the event so that while
-        // dictation is active, Escape cancels ONLY the current operation and nothing else sees it.
-        installEscapeEventTap()
-
-        // Fallback for when our own window is focused (and if the tap isn't permitted).
+        // Global Escape (any app focused) is handled by HotKeyManager's event tap, which can
+        // swallow the key and retries once Accessibility is granted. This local monitor covers
+        // our own windows, e.g. when the tap is paused while capturing a new shortcut.
         localEscapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == UInt16(kVK_Escape), self?.hasActiveDictationOperation == true else {
                 return event
@@ -1223,56 +1221,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
             self?.cancelRecording()
             return nil
-        }
-    }
-
-    private func installEscapeEventTap() {
-        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
-        let callback: CGEventTapCallBack = { _, type, event, refcon in
-            guard let refcon else { return Unmanaged.passUnretained(event) }
-            let delegate = Unmanaged<AppDelegate>.fromOpaque(refcon).takeUnretainedValue()
-            return delegate.handleEscapeTap(type: type, event: event)
-        }
-
-        let refcon = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
-        guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: mask,
-            callback: callback,
-            userInfo: refcon
-        ) else {
-            NSLog("[Lora Voice] Failed to create Escape event tap — grant Accessibility access")
-            return
-        }
-
-        escapeEventTap = tap
-        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        escapeRunLoopSource = source
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
-    }
-
-    // Runs on the main run loop where the tap source is installed, so it's safe to
-    // assume main-actor isolation and touch the recorder/cancel path directly.
-    nonisolated private func handleEscapeTap(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
-        MainActor.assumeIsolated {
-            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-                if let escapeEventTap {
-                    CGEvent.tapEnable(tap: escapeEventTap, enable: true)
-                }
-                return Unmanaged.passUnretained(event)
-            }
-
-            guard type == .keyDown,
-                  event.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_Escape),
-                  hasActiveDictationOperation else {
-                return Unmanaged.passUnretained(event)
-            }
-
-            cancelRecording()
-            return nil // Swallow Escape so no other app reacts to it.
         }
     }
 
