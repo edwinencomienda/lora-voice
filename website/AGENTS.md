@@ -26,6 +26,7 @@ AssemblyAI. Lives in `website/` inside the main Swift app repo.
 
 - `bun run dev`: dev server on port 3000
 - `bun run build`: static production build (prerendered HTML in `dist/client`)
+- `bun run start`: serve `dist/client` with `server.ts` on `PORT` over `::` (Laravel Cloud start command)
 - `bun run deploy`: Cloudflare build (`CLOUDFLARE=1`) + `wrangler deploy` (requires `wrangler login` or `CLOUDFLARE_API_TOKEN`)
 - `bun run generate-routes`: regenerate `src/routeTree.gen.ts` after adding/removing routes
 
