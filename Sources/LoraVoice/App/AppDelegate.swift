@@ -37,6 +37,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var lastToggleDate: Date?
     private let minimumToggleInterval: TimeInterval = 0.75
     private var localEscapeMonitor: Any?
+    /// Escape as a registered hot key during dictation — still delivered in password fields,
+    /// where Secure Event Input hides key presses from HotKeyManager's event tap.
+    private lazy var escapeHotKey = EscapeHotKey { [weak self] in
+        guard let self else { return }
+        if self.hasActiveDictationOperation {
+            self.cancelRecording()
+        } else {
+            self.disarmEscapeHotKey()
+        }
+    }
+    private var escapeHotKeyReleaseTimer: Timer?
     private var isProcessingRecording = false
     private var isStartingRecording = false
     private var activeProcessingOperationID: UUID?
@@ -374,6 +385,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         indicator.show()
         updateMenuBarIcon(isRecording: true)
+        armEscapeHotKey()
+    }
+
+    /// Grabs Escape for the length of the dictation. A dictation can end down many paths
+    /// (paste, silence, errors, cancel), so a light timer releases it once nothing is active
+    /// rather than relying on every path to remember — Escape must never stay grabbed.
+    private func armEscapeHotKey() {
+        escapeHotKey.register()
+        guard escapeHotKeyReleaseTimer == nil else { return }
+        escapeHotKeyReleaseTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.hasActiveDictationOperation else { return }
+                self.disarmEscapeHotKey()
+            }
+        }
+    }
+
+    private func disarmEscapeHotKey() {
+        escapeHotKeyReleaseTimer?.invalidate()
+        escapeHotKeyReleaseTimer = nil
+        escapeHotKey.unregister()
     }
 
     private func handleRecordingStartFailure(_ error: Error, hideIndicator: Bool) {
@@ -777,6 +809,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             soundEffects.playStop()
         }
         prewarmRecorderIfAuthorized()
+        disarmEscapeHotKey()
         print(shouldStopTranscriber ? "[Lora Voice] Dictation force-stopped" : "[Lora Voice] Recording canceled")
     }
 
@@ -1206,14 +1239,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if let localEscapeMonitor {
             NSEvent.removeMonitor(localEscapeMonitor)
         }
+        disarmEscapeHotKey()
         transcriber.stop()
         NSApp.terminate(nil)
     }
 
     private func installEscapeMonitor() {
         // Global Escape (any app focused) is handled by HotKeyManager's event tap, which can
-        // swallow the key and retries once Accessibility is granted. This local monitor covers
-        // our own windows, e.g. when the tap is paused while capturing a new shortcut.
+        // swallow the key and retries once Accessibility is granted; `escapeHotKey` covers
+        // password fields, where the tap can't see keys. This local monitor covers our own
+        // windows, e.g. when the tap is paused while capturing a new shortcut.
         localEscapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == UInt16(kVK_Escape), self?.hasActiveDictationOperation == true else {
                 return event
