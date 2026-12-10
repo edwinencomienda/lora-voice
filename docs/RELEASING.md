@@ -35,8 +35,8 @@ The version lives in `Sources/LoraVoice/Resources/Info.plist`:
 - `CFBundleVersion`: a build number that goes up by one with every release
   (`1`, `2`, `3`…), whatever the version.
 
-The first release is `1.0.0` with build `1`, which is what `Info.plist` already says, so
-for it skip the version bump in step 2.
+The first release was `0.1.0` (build `1`). Versions below `1.0.0` follow the same rules;
+move to `1.0.0` when the app is ready to call stable.
 
 ## Changelog
 
@@ -59,12 +59,7 @@ for it skip the version bump in step 2.
      [Unreleased]: https://github.com/edwinencomienda/lora-voice/compare/v1.1.0...HEAD
      [1.1.0]: https://github.com/edwinencomienda/lora-voice/compare/v1.0.0...v1.1.0
      ```
-     The new version's link compares against the previous release's tag. For the first
-     release there's nothing to compare against:
-     ```
-     [Unreleased]: https://github.com/edwinencomienda/lora-voice/compare/v1.0.0...HEAD
-     [1.0.0]: https://github.com/edwinencomienda/lora-voice/releases/tag/v1.0.0
-     ```
+     The new version's link compares against the previous release's tag.
    - In `Sources/LoraVoice/Resources/Info.plist`, set `CFBundleShortVersionString` to
      `1.1.0` and increment `CFBundleVersion`.
 2. **Test.** Run `make install`, launch the app and dictate into a couple of apps.

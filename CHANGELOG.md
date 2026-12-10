@@ -7,10 +7,14 @@ for how releases are made.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
 ### Added
 
-- Signed, notarized downloads. Each release on GitHub has `LoraVoice.dmg` and
-  `LoraVoice.zip`, built for Apple silicon and Intel Macs, so you no longer need to build
-  from source.
+- First release. Download `LoraVoice.dmg` from the
+  [latest release](https://github.com/edwinencomienda/lora-voice/releases/latest), open it
+  and drag Lora Voice to Applications. It's signed and notarized by Apple and runs on Apple
+  silicon and Intel Macs with macOS 14 or later.
 
-[Unreleased]: https://github.com/edwinencomienda/lora-voice/commits/main
+[Unreleased]: https://github.com/edwinencomienda/lora-voice/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/edwinencomienda/lora-voice/releases/tag/v0.1.0
