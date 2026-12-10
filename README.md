@@ -10,6 +10,12 @@
 </p>
 
 <p align="center">
+  <a href="https://lora-voice.laravel.cloud"><strong>Website</strong></a> ·
+  <a href="https://github.com/edwinencomienda/lora-voice/releases/latest/download/LoraVoice.dmg"><strong>Download for Mac</strong></a> ·
+  <a href="CHANGELOG.md"><strong>Changelog</strong></a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8A84F3" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-8A84F3" alt="macOS 14 or later">
   <img src="https://img.shields.io/badge/Swift-6-8A84F3" alt="Swift 6">
@@ -46,7 +52,8 @@ directly for what you use.
 - Left/right modifier shortcuts (for example right ⌘), with Toggle, Hold, or Auto behavior
 - Microphone priority list with automatic fallback when a mic is unplugged
 - Local history of your last 100 dictations, with playback of the last 10 recordings
-- No telemetry: nothing leaves your Mac except the audio you dictate
+- No telemetry: nothing leaves your Mac except the audio you dictate (and a once-a-day check
+  for a new version, which you can turn off)
 
 ## Requirements
 
@@ -56,14 +63,17 @@ directly for what you use.
 
 ## Install
 
-1. Download **[LoraVoice.dmg](https://github.com/edwinencomienda/lora-voice/releases/latest/download/LoraVoice.dmg)**
+1. Download it from [lora-voice.laravel.cloud](https://lora-voice.laravel.cloud), or grab **[LoraVoice.dmg](https://github.com/edwinencomienda/lora-voice/releases/latest/download/LoraVoice.dmg)**
    from the [latest release](https://github.com/edwinencomienda/lora-voice/releases/latest).
    It's signed and notarized by Apple and runs on Apple silicon and Intel Macs.
 2. Open it and drag **Lora Voice** to **Applications**.
 3. Open Lora Voice from Applications. It lives in the menu bar.
 
-To update, download the latest DMG and replace the app. What changed in each version is in
-[CHANGELOG.md](CHANGELOG.md).
+**Updates:** Lora Voice checks GitHub for a new version once a day and shows
+**Lora Voice X.Y.Z Available…** at the top of its menu. Click it, download the new DMG and drag
+the app to Applications to replace the old one; your settings, history and API key are kept. You
+can also choose **Check for Updates…** from the menu any time, or turn automatic checks off in
+**Settings → Advanced**. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Install from source
 
@@ -139,7 +149,7 @@ Settings save as you change them. Open them from the menu bar icon → **Setting
 | **Microphone** | System default or a priority list, input boost, auto gain, and keeping the mic warm |
 | **Sound** | Start/stop sound (Sound 1 or Sound 2) and volume, and what happens to other apps' audio while you dictate |
 | **Appearance** | Light/Dark theme, whether the recording indicator follows your cursor, and the always-on mini recorder |
-| **Advanced** | Start at Login, recording tail, permission status, and the recordings folder |
+| **Advanced** | Start at Login, recording tail, update checks, permission status, and the recordings folder |
 
 ### Microphone
 
@@ -170,8 +180,12 @@ is English-only for now.
 
 ## Privacy and security
 
-- Audio and your vocabulary and topic are sent to AssemblyAI only while you dictate. Nothing
-  else leaves your Mac. There's no telemetry.
+- Audio and your vocabulary and topic are sent to AssemblyAI only while you dictate. There's no
+  telemetry.
+- Once a day, Lora Voice asks GitHub's public API for the latest release's version number
+  (`api.github.com/repos/edwinencomienda/lora-voice/releases/latest`). The request carries no
+  account, settings or usage data, and it never downloads or installs anything on its own. Turn
+  it off in **Settings → Advanced → Check for updates automatically**.
 - Your API key is stored in `~/Library/Application Support/Lora Voice/`, encrypted with a key
   derived from this Mac's hardware ID. That prevents casual exposure, for example in a copied
   backup, but it doesn't protect against other software running as your user. Use a dedicated
@@ -212,7 +226,7 @@ Sources/LoraVoice/           App: menu bar, recording, AssemblyAI client, settin
 Sources/LoraVoiceCore/       Pure, unit-tested logic (shortcuts, text cleanup, audio helpers)
 Tests/LoraVoiceTests/        XCTest suite (swift test)
 tools/                       Local diagnostics, prompt evaluation, and the app icon source (tools/app-icon)
-website/                     Landing page (TanStack Start on Cloudflare Workers)
+website/                     Landing page at lora-voice.laravel.cloud (TanStack Start, deployed on Laravel Cloud)
 ```
 
 ## Contributing

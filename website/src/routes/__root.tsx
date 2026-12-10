@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 
 import appCss from '../styles.css?url'
 
+/** The live site. Social previews need absolute URLs. */
+const SITE_URL = 'https://lora-voice.laravel.cloud'
 const title = 'Lora Voice: dictation for Mac'
 const description =
   'A free, open-source menu bar app for macOS. Press a shortcut, speak, and clean text is pasted at your cursor. Powered by AssemblyAI.'
@@ -20,10 +22,12 @@ export const Route = createRootRoute({
       { property: 'og:title', content: title },
       { property: 'og:description', content: description },
       { property: 'og:type', content: 'website' },
-      { property: 'og:image', content: '/app-icon.png' },
+      { property: 'og:url', content: `${SITE_URL}/` },
+      { property: 'og:image', content: `${SITE_URL}/app-icon.png` },
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
+      { rel: 'canonical', href: `${SITE_URL}/` },
       { rel: 'icon', type: 'image/png', href: '/favicon.png' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
     ],

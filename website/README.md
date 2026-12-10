@@ -1,6 +1,7 @@
 # Lora Voice website
 
-The one-screen landing page for [Lora Voice](../README.md), built with TanStack Start. It builds
+The one-screen landing page for [Lora Voice](../README.md), live at
+**[lora-voice.laravel.cloud](https://lora-voice.laravel.cloud)**, built with TanStack Start. It builds
 to a static site by default (for example on Laravel Cloud), and can also deploy to Cloudflare Workers.
 
 ```sh
