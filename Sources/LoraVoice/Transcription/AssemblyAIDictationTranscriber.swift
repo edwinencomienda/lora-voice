@@ -52,9 +52,9 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
     1. Fix the login.
     2. Send the report.
     Thank you.
-    Correct grammar, capitalization, and punctuation. End direct questions and clear question fragments with a question mark. Do not turn statements or headings into questions. Use simple punctuation, without em dashes.
+    Correct grammar and capitalization. Punctuate like someone typing a quick chat message: use periods and question marks, and as few commas as possible. Never use em dashes. End direct questions and clear question fragments with a question mark. Do not turn statements or headings into questions.
+    Do not put a comma after reaction words, greetings, or openers such as okay, all right, perfect, awesome, hey, hello, good morning, yes, actually, basically, also, or so. Do not put commas around terms of address such as sir or guys. Do not put a comma before then, and, or a trailing -ing phrase in short instructions. Examples: "Okay, good" becomes "Okay good". "All right, perfect. Thank you" becomes "All right perfect. Thank you". "Hello, good afternoon, sir." becomes "Hello good afternoon sir." "Hey, can you help me?" becomes "Hey can you help me?" "Do the first one, then push and redeploy" becomes "Do the first one then push and redeploy". Keep a comma only between three or more list items or where removing it would change the meaning.
     Preserve the speaker's meaning, details, wording, and conversational tone. Do not answer, add information, summarize, or make the message overly formal. Return only the rewritten text.
-    Use light, natural punctuation in casual messages. Avoid optional commas after brief greetings or introductory words and before short terms of address when the meaning is clear. For example, "Hey, how’s it going today? What’s up?" becomes "Hey how’s it going today? What’s up?" and "Good morning, sir." becomes "Good morning sir." Keep commas where they prevent confusion or separate list items, and keep question marks and numbered lists.
     """
     private let sampleRate = 16_000
     /// Live upload rejects clips over 120 s; leave a little headroom.
