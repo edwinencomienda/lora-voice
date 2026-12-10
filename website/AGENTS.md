@@ -32,12 +32,12 @@ AssemblyAI. Lives in `website/` inside the main Swift app repo.
 
 ### Design decisions
 
-- One centered column: app icon, name, tagline, the demo, GitHub button. It fits one screen
+- One centered column: app icon, name, tagline, the demo, Download and GitHub buttons. It fits one screen
   from 720×620 up; smaller screens scroll instead of clipping.
 - The demo is Lora Voice's own floating recording pill, large and centered. It shows the
   raw speech (ums included), then "Transcribing…", then "Pasted", and the clean sentence lands
   below it at a blinking caret. Edit `PHRASES` to change it. It loops on its own (no replay
-  button, so GitHub is the only call to action) and never uses the microphone. With reduced
+  button, so Download and GitHub are the only calls to action) and never uses the microphone. With reduced
   motion it shows one finished example instead.
 - The only background pattern is a faint CSS dot grid (`.page::before`, colored by `--dot`)
   that fades out toward the edges. Keep it quiet; busier patterns (animated lines, rings
@@ -46,6 +46,8 @@ AssemblyAI. Lives in `website/` inside the main Swift app repo.
 - Light/dark follows `prefers-color-scheme`; there's no theme toggle.
 - The app icon comes from `../Sources/LoraVoice/Resources/AppIcon.icns`
   (`public/app-icon.png`, `favicon.png`, `apple-touch-icon.png`).
-- There's no GitHub release yet, so the main button opens the repo and "Setup guide" links to
-  the README's install steps. Point the button at the release once one exists.
+- The main button downloads the newest release's DMG through
+  `/releases/latest/download/LoraVoice.dmg`, so it never needs updating per version. The
+  release workflow must keep naming the asset `LoraVoice.dmg`. "View on GitHub" is the
+  secondary button, and "Setup guide" links to the README's Install section.
 - `wrangler.jsonc` `main` points at `@tanstack/react-start/server-entry`; don't change it.

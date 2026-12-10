@@ -384,6 +384,16 @@ a {
   background: var(--blue-hover);
 }
 
+.button.secondary {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--hairline) inset;
+}
+
+.button.secondary:hover {
+  background: var(--page);
+}
+
 .fineprint {
   margin: 16px 0 0;
   font-size: 13px;

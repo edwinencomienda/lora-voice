@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 export const Route = createFileRoute('/')({ component: Home })
 
 const REPO_URL = 'https://github.com/edwinencomienda/lora-voice'
-const SETUP_URL = `${REPO_URL}#install-from-source`
+/** Always the newest release's DMG (GitHub redirects /releases/latest/download/<asset>). */
+const DOWNLOAD_URL = `${REPO_URL}/releases/latest/download/LoraVoice.dmg`
+const SETUP_URL = `${REPO_URL}#install`
 
 /**
  * What someone says (shown live in the floating pill, ums and all) and the clean sentence
@@ -121,13 +123,17 @@ function Home() {
         </figure>
 
         <div className="actions">
-          <a className="button primary" href={REPO_URL}>
+          <a className="button primary" href={DOWNLOAD_URL}>
+            <DownloadIcon />
+            Download for Mac
+          </a>
+          <a className="button secondary" href={REPO_URL}>
             <GitHubMark />
-            Get it on GitHub
+            View on GitHub
           </a>
         </div>
         <p className="fineprint">
-          Free and open source. Powered by AssemblyAI. Requires macOS 14 or later.
+          Free and open source. Powered by AssemblyAI. macOS 14 or later, Apple silicon and Intel.
         </p>
       </main>
     </div>
@@ -169,6 +175,21 @@ function CheckIcon() {
     <svg className="check" viewBox="0 0 14 14" aria-hidden="true">
       <circle cx="7" cy="7" r="7" fill="#34c759" />
       <path d="M4 7.2l2 2 4-4.4" stroke="#fff" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function DownloadIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }
