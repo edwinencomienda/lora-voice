@@ -627,6 +627,8 @@ extension SettingsView {
                     .formFooterStyle()
             }
 
+            updatesSection
+
             Section("Permissions") {
                 permissionRow(
                     title: "Microphone",
@@ -654,6 +656,41 @@ extension SettingsView {
                     Button("Open…", action: onShowSetupGuide)
                 }
             }
+        }
+    }
+
+    private var updatesSection: some View {
+        Section {
+            Toggle(isOn: binding(\.checkForUpdates) { enabled in
+                if enabled { updateChecker.checkIfDue() }
+            }) {
+                Text("Check for updates automatically")
+                Text("Once a day, asks GitHub for the latest version number. Nothing else is sent.")
+            }
+            LabeledContent("Version \(UpdateChecker.currentVersion?.description ?? "(development build)")") {
+                HStack(spacing: 8) {
+                    switch updateChecker.state {
+                    case .checking:
+                        ProgressView().controlSize(.small)
+                    case .available(let version):
+                        Button("Download \(version)…") { updateChecker.openAvailableRelease() }
+                            .buttonStyle(.borderedProminent)
+                    case .upToDate:
+                        Text("Up to date").foregroundStyle(.secondary)
+                    case .failed:
+                        Text("Couldn't check").foregroundStyle(.secondary)
+                    case .idle:
+                        EmptyView()
+                    }
+                    Button("Check Now") { Task { await updateChecker.check() } }
+                        .disabled(updateChecker.isChecking)
+                }
+            }
+        } header: {
+            Text("Updates")
+        } footer: {
+            Text("To update, download the new version and drag it to Applications. Your settings and history are kept.")
+                .formFooterStyle()
         }
     }
 

@@ -7,6 +7,13 @@ for how releases are made.
 
 ## [Unreleased]
 
+### Added
+
+- Update checks. Once a day Lora Voice checks for a new release and shows
+  **Lora Voice X.Y.Z Available…** at the top of its menu; click it to download the new version.
+  **Check for Updates…** in the menu checks right away, and **Settings → Advanced** has a switch
+  to turn automatic checks off.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

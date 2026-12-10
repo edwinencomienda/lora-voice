@@ -47,6 +47,7 @@ struct SettingsView: View {
     @State var hoveredHistoryItemID: UUID?
     @StateObject var historyPlayback = HistoryPlaybackController()
     @StateObject var permissions = PermissionsMonitor()
+    @ObservedObject var updateChecker = UpdateChecker.shared
 
     init(
         settings: AppSettings,
@@ -114,6 +115,7 @@ struct SettingsView: View {
             reloadMicrophoneState()
             loginItemController.refresh()
             permissions.start()
+            updateChecker.checkIfDue()
         }
         .onDisappear {
             permissions.stop()

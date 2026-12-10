@@ -74,6 +74,7 @@ final class AppSettings: ObservableObject {
     private let recordingIndicatorOriginYKey = "recordingIndicatorOriginY"
     private let recordingIndicatorFollowsCursorKey = "recordingIndicatorFollowsCursor"
     private let alwaysShowMiniRecorderKey = "alwaysShowMiniRecorder"
+    private let checkForUpdatesKey = "checkForUpdates"
     private let assemblyAIApiKeyAccount = "assemblyAIApiKey"
     private let hasCompletedOnboardingKey = "hasCompletedOnboarding"
     private let recordingTailMillisecondsKey = "recordingTailMilliseconds"
@@ -116,6 +117,18 @@ final class AppSettings: ObservableObject {
         set {
             objectWillChange.send()
             PreferencesStore.shared.set(newValue, forKey: alwaysShowMiniRecorderKey)
+        }
+    }
+
+    /// Check GitHub for a newer release at most once a day. On by default; only the latest
+    /// release's version number is fetched, nothing about the user is sent.
+    var checkForUpdates: Bool {
+        get {
+            PreferencesStore.shared.object(forKey: checkForUpdatesKey) as? Bool ?? true
+        }
+        set {
+            objectWillChange.send()
+            PreferencesStore.shared.set(newValue, forKey: checkForUpdatesKey)
         }
     }
 

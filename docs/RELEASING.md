@@ -80,10 +80,14 @@ move to `1.0.0` when the app is ready to call stable.
    certificate, not your local `CODESIGN_IDENTITY`, so replacing a local `make install`
    build with it makes macOS ask for Microphone and Accessibility again.
 
-The release is public as soon as the workflow finishes, and
+The release is public as soon as the workflow finishes. Installed copies (0.2.0 and later)
+check GitHub's latest release at most once a day and show **Lora Voice X.Y.Z Available…**;
+the checker only sees published, non-draft, non-prerelease releases whose tag is exactly
+`vX.Y.Z`, which is what `scripts/release.sh` and the workflow produce. The website's
+**Download for Mac** button and
 `https://github.com/edwinencomienda/lora-voice/releases/latest/download/LoraVoice.dmg`
-always points at the newest DMG. Don't edit a release into a draft or prerelease, or
-rename its tag, once it's out.
+always point at the newest DMG, so keep the asset named `LoraVoice.dmg`. Don't edit a
+release into a draft or prerelease, or rename its tag, once it's out.
 
 To build the DMG without releasing, run the workflow by hand from the Actions
 tab (**Run workflow**). It uploads the DMG and ZIP as a workflow artifact and

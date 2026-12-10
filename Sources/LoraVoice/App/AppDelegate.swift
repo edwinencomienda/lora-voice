@@ -22,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var statusItem: NSStatusItem?
     private var dictationTimeItem: NSMenuItem?
     private var dictationCountItem: NSMenuItem?
+    /// "Lora Voice X.Y.Z Available…": hidden until an update check finds a newer release.
+    private var updateAvailableItem: NSMenuItem?
+    private var updateAvailableSeparator: NSMenuItem?
     /// Rebuilt when the main menu opens (via `menuWillOpen`) so its checkmarks always match
     /// current settings — even when the mic is changed from the Settings window.
     private weak var microphoneSubmenu: NSMenu?
@@ -110,6 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         outputVolume.recoverIfNeeded()
         inputVolume.recoverIfNeeded()
 
+        UpdateChecker.shared.checkIfDue()
+
         // First run (or no API key yet): walk through the few things Lora Voice needs.
         if !appSettings.hasCompletedOnboarding || !appSettings.hasAssemblyAIApiKey {
             showOnboarding()
@@ -123,6 +128,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         let menu = NSMenu()
         menu.delegate = self
+
+        let updateAvailableItem = menuItem(title: "", action: #selector(openAvailableUpdate))
+        let updateAvailableSeparator = NSMenuItem.separator()
+        menu.addItem(updateAvailableItem)
+        menu.addItem(updateAvailableSeparator)
+        self.updateAvailableItem = updateAvailableItem
+        self.updateAvailableSeparator = updateAvailableSeparator
+        refreshUpdateAvailableItem()
 
         let dictationTimeItem = NSMenuItem()
         dictationTimeItem.view = dictationTimeMenuView()
@@ -141,6 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(menuItem(title: "Settings…", action: #selector(showSettingsWindow), keyEquivalent: ","))
         menu.addItem(menuItem(title: "Edit Vocabulary…", action: #selector(showVocabularySettings)))
         menu.addItem(menuItem(title: "Setup Guide…", action: #selector(showOnboardingMenuItem)))
+        menu.addItem(menuItem(title: "Check for Updates…", action: #selector(checkForUpdatesMenuItem)))
         menu.addItem(.separator())
         menu.addItem(startAtLoginMenuItem())
         menu.addItem(microphoneMenuItem())
@@ -158,6 +172,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         button.image = LogoImage.menuBar(isRecording: isRecording)
         button.title = ""
         button.imagePosition = .imageOnly
+    }
+
+    /// Shows "Lora Voice X.Y.Z Available…" at the top of the menu while an update is known.
+    private func refreshUpdateAvailableItem() {
+        let version = UpdateChecker.shared.availableVersion
+        updateAvailableItem?.title = version.map { "Lora Voice \($0) Available…" } ?? ""
+        updateAvailableItem?.isHidden = version == nil
+        updateAvailableSeparator?.isHidden = version == nil
+    }
+
+    @objc private func openAvailableUpdate() {
+        UpdateChecker.shared.openAvailableRelease()
+    }
+
+    @objc private func checkForUpdatesMenuItem() {
+        UpdateChecker.shared.checkNowAndReport()
     }
 
     private func menuItem(title: String, action: Selector, keyEquivalent: String = "") -> NSMenuItem {
@@ -993,6 +1023,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        refreshUpdateAvailableItem()
+        UpdateChecker.shared.checkIfDue()
         dictationTimeItem?.view = dictationTimeMenuView()
         dictationCountItem?.view = dictationCountMenuView()
         // Rebuild the microphone submenu once, while the main menu opens and the submenu isn't
