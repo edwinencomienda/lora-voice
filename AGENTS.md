@@ -51,3 +51,15 @@ separate AI post-processing step; don't reintroduce other providers or a cleanup
   Never print `.env` values.
 - App stdout is unbuffered; diagnostics print live and land in the launch task's
   output file.
+
+## Changelog and releases
+
+- Every user-facing change adds a line under `## [Unreleased]` in `CHANGELOG.md`
+  (Added / Changed / Fixed / Removed), in the same change. Internal refactors and doc-only
+  changes don't need one.
+- Releases follow `docs/RELEASING.md`: bump `Sources/LoraVoice/Resources/Info.plist`, run
+  `scripts/release.sh` (dry run), then `scripts/release.sh --publish`, which pushes a
+  `vX.Y.Z` tag. `.github/workflows/release.yml` then builds the universal, signed,
+  notarized DMG and publishes the GitHub release. Publishing is outward-facing: only run
+  `--publish` when explicitly asked.
+- `make prod` builds the same notarized DMG locally into `build/` (never commit it).

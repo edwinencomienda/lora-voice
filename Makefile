@@ -5,7 +5,16 @@ BUNDLE_ID = com.edwinencomienda.loravoice
 BUILD_DIR = .build
 APP_BUNDLE = $(BUILD_DIR)/$(APP_NAME).app
 DEBUG_BIN = $(BUILD_DIR)/debug/$(APP_NAME)
-RELEASE_BIN = $(BUILD_DIR)/release/$(APP_NAME)
+# `make bundle UNIVERSAL=1` builds one binary for Apple silicon and Intel; releases use it.
+ifeq ($(UNIVERSAL),1)
+SWIFT_RELEASE_FLAGS = --arch arm64 --arch x86_64
+# Multi-arch builds land in a toolchain-specific folder, so ask SwiftPM where.
+RELEASE_DIR = $(shell swift build -c release $(SWIFT_RELEASE_FLAGS) --show-bin-path)
+else
+SWIFT_RELEASE_FLAGS =
+RELEASE_DIR = $(BUILD_DIR)/release
+endif
+RELEASE_BIN = $(RELEASE_DIR)/$(APP_NAME)
 INSTALL_DIR = /Applications
 PLIST = Sources/LoraVoice/Resources/Info.plist
 ENTITLEMENTS = Sources/LoraVoice/Resources/LoraVoice.entitlements
@@ -35,7 +44,7 @@ define stamp_sdk
 	fi
 endef
 
-.PHONY: build dev release bundle run run-app install sign dmg prod clean icon
+.PHONY: build dev release bundle run run-app install prod clean icon
 
 build:
 	@echo "Building $(APP_NAME) (debug)..."
@@ -45,7 +54,7 @@ build:
 
 release:
 	@echo "Building $(APP_NAME) (release)..."
-	@swift build -c release
+	@swift build -c release $(SWIFT_RELEASE_FLAGS)
 
 bundle: release
 	@echo "Creating $(APP_NAME).app bundle..."
@@ -59,8 +68,8 @@ bundle: release
 	@# Copy SPM resource bundle into Contents/Resources (the only code-signable location).
 	@# Bundle.loraVoiceResources resolves it there at runtime instead of Bundle.module,
 	@# which would only check the unsignable .app root and trap on launch off the build host.
-	@if [ -d "$(BUILD_DIR)/release/$(APP_NAME)_$(APP_NAME).bundle" ]; then \
-		rsync -a "$(BUILD_DIR)/release/$(APP_NAME)_$(APP_NAME).bundle" $(APP_BUNDLE)/Contents/Resources/; \
+	@if [ -d "$(RELEASE_DIR)/$(APP_NAME)_$(APP_NAME).bundle" ]; then \
+		rsync -a "$(RELEASE_DIR)/$(APP_NAME)_$(APP_NAME).bundle" $(APP_BUNDLE)/Contents/Resources/; \
 	fi
 	@# Copy icon if it exists
 	@if [ -f "Sources/LoraVoice/Resources/AppIcon.icns" ]; then \
@@ -91,91 +100,18 @@ install: bundle
 	@codesign --force --deep --sign "$(CODESIGN_IDENTITY)" --identifier $(BUNDLE_ID) --entitlements $(ENTITLEMENTS) "$(INSTALL_DIR)/$(APP_DISPLAY_NAME).app"
 	@echo "Installed $(APP_DISPLAY_NAME).app to $(INSTALL_DIR)"
 
-# Code sign with Developer ID + notarize for distribution
-# Requires .env.prod file with SIGN_IDENTITY, APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER, APPLE_TEAM_ID
-sign: release
-	@# Load .env.prod for production signing
-	@if [ ! -f .env.prod ]; then \
-		echo "Error: .env.prod file not found. Copy .env.example to .env.prod and fill in your credentials."; \
-		exit 1; \
-	fi
-	$(eval include .env.prod)
-	$(eval export)
-	@echo "==> Creating signed $(APP_NAME).app bundle..."
-	@# Validate required env vars
-	@if [ -z "$(CODESIGN_IDENTITY)" ]; then \
-		echo "Error: CODESIGN_IDENTITY not set in .env.prod"; \
-		exit 1; \
-	fi
-	@if [ -z "$(APPLE_API_KEY)" ] || [ -z "$(APPLE_API_KEY_ID)" ] || [ -z "$(APPLE_API_ISSUER)" ]; then \
-		echo "Error: Notarization env vars not set in .env (APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER)"; \
-		exit 1; \
-	fi
-	@rm -rf $(APP_BUNDLE)
-	@mkdir -p $(APP_BUNDLE)/Contents/MacOS
-	@mkdir -p $(APP_BUNDLE)/Contents/Resources
-	@cp $(RELEASE_BIN) $(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)
-	$(call stamp_sdk,$(APP_BUNDLE)/Contents/MacOS/$(APP_NAME))
-	@cp $(PLIST) $(APP_BUNDLE)/Contents/Info.plist
-	@# Copy SPM resource bundle into Contents/Resources — see note in the `bundle` target.
-	@if [ -d "$(BUILD_DIR)/release/$(APP_NAME)_$(APP_NAME).bundle" ]; then \
-		rsync -a "$(BUILD_DIR)/release/$(APP_NAME)_$(APP_NAME).bundle" $(APP_BUNDLE)/Contents/Resources/; \
-	fi
-	@if [ -f "Sources/LoraVoice/Resources/AppIcon.icns" ]; then \
-		cp Sources/LoraVoice/Resources/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/AppIcon.icns; \
-	fi
-	@echo "==> Signing app with Developer ID..."
-	@codesign --force --options runtime \
-		--sign "$(CODESIGN_IDENTITY)" \
-		--identifier $(BUNDLE_ID) \
-		--entitlements $(ENTITLEMENTS) \
-		--timestamp \
-		$(APP_BUNDLE)
-	@echo "==> Verifying signature..."
-	@codesign --verify --deep --strict --verbose=2 $(APP_BUNDLE)
-	@echo "==> Creating ZIP for notarization..."
-	@rm -f $(BUILD_DIR)/$(APP_NAME).zip
-	@ditto -c -k --keepParent $(APP_BUNDLE) $(BUILD_DIR)/$(APP_NAME).zip
-	@echo "==> Submitting for notarization..."
-	@xcrun notarytool submit $(BUILD_DIR)/$(APP_NAME).zip \
-		--key "$(APPLE_API_KEY)" \
-		--key-id "$(APPLE_API_KEY_ID)" \
-		--issuer "$(APPLE_API_ISSUER)" \
-		--wait
-	@echo "==> Stapling notarization ticket..."
-	@xcrun stapler staple $(APP_BUNDLE)
-	@echo "==> Done! Signed and notarized: $(APP_BUNDLE)"
-	@echo "==> Run 'make dmg' to create a distributable DMG."
-
-# One-shot distribution: sign + notarize, then build the DMG.
+# Developer ID-signed, notarized LoraVoice.dmg and LoraVoice.zip in build/, the same as a
+# GitHub release. Needs .env.prod (see .env.example). Releases themselves are built by
+# GitHub Actions; see docs/RELEASING.md.
 prod:
-	@$(MAKE) sign
-	@$(MAKE) dmg
-
-dmg:
-	@if [ ! -d "$(APP_BUNDLE)" ]; then \
-		echo "Error: $(APP_BUNDLE) not found. Run 'make sign' first."; \
-		exit 1; \
-	fi
-	@echo "==> Creating DMG..."
-	@rm -rf $(BUILD_DIR)/dmg-staging
-	@mkdir -p $(BUILD_DIR)/dmg-staging
-	@cp -R $(APP_BUNDLE) "$(BUILD_DIR)/dmg-staging/$(APP_DISPLAY_NAME).app"
-	@ln -s /Applications $(BUILD_DIR)/dmg-staging/Applications
-	@rm -f $(BUILD_DIR)/$(APP_NAME).dmg
-	@hdiutil create -volname "$(APP_DISPLAY_NAME)" \
-		-srcfolder $(BUILD_DIR)/dmg-staging \
-		-ov -format UDZO \
-		$(BUILD_DIR)/$(APP_NAME).dmg
-	@rm -rf $(BUILD_DIR)/dmg-staging
-	@echo "==> Created $(BUILD_DIR)/$(APP_NAME).dmg"
+	@scripts/package-release.sh
 
 run-app: bundle
 	@open $(APP_BUNDLE)
 
 clean:
 	@swift package clean
-	@rm -rf $(APP_BUNDLE) $(BUILD_DIR)/$(APP_NAME).zip $(BUILD_DIR)/$(APP_NAME).dmg
+	@rm -rf $(APP_BUNDLE) build
 
 # Regenerate the app icon from tools/app-icon/logo.svg (macOS 26 tile shape, 8-bit sRGB).
 icon:

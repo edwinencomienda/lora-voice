@@ -28,6 +28,7 @@ directly for what you use.
 
 - [Features](#features)
 - [Requirements](#requirements)
+- [Install](#install)
 - [Install from source](#install-from-source)
 - [Using Lora Voice](#using-lora-voice)
 - [Settings](#settings)
@@ -50,11 +51,23 @@ directly for what you use.
 ## Requirements
 
 - macOS 14 Sonoma or later
-- Xcode 16 or the Swift 6 toolchain (to build from source)
 - An [AssemblyAI account](https://www.assemblyai.com/dashboard/signup) and API key.
   Dictation is billed to your AssemblyAI account; see [pricing](https://www.assemblyai.com/pricing).
 
+## Install
+
+1. Download **[LoraVoice.dmg](https://github.com/edwinencomienda/lora-voice/releases/latest/download/LoraVoice.dmg)**
+   from the [latest release](https://github.com/edwinencomienda/lora-voice/releases/latest).
+   It's signed and notarized by Apple and runs on Apple silicon and Intel Macs.
+2. Open it and drag **Lora Voice** to **Applications**.
+3. Open Lora Voice from Applications. It lives in the menu bar.
+
+To update, download the latest DMG and replace the app. What changed in each version is in
+[CHANGELOG.md](CHANGELOG.md).
+
 ## Install from source
+
+Building needs Xcode 16 or the Swift 6 toolchain.
 
 ```sh
 git clone https://github.com/edwinencomienda/lora-voice.git
@@ -189,7 +202,8 @@ make run            # build and run the debug binary from the terminal
 | `make run-app` | Build the release `.app` in `.build/` and open it |
 | `make install` | Build the release `.app` and copy it to `/Applications` |
 | `make icon` | Regenerate `AppIcon.icns` from `tools/app-icon/logo.svg` |
-| `make sign`, `make dmg`, `make prod` | Developer ID signing, notarization, and DMG (needs `.env.prod`; see `.env.example`) |
+| `make prod` | Universal, Developer ID–signed, notarized `build/LoraVoice.dmg` and `.zip`, the same as a release (needs `.env.prod`; see `.env.example`) |
+| `scripts/release.sh` | Dry run of a release; `--publish` tags it and GitHub Actions publishes it. See [docs/RELEASING.md](docs/RELEASING.md) |
 
 ### Project layout
 
@@ -212,7 +226,8 @@ Contributions are welcome, from typo fixes to new features.
   1. Fork the repo and create a branch from `main`.
   2. Keep the change focused, and add or update tests in `Tests/LoraVoiceTests` for logic changes.
   3. Run `swift build` and `swift test` before opening the PR.
-  4. Update this README if you change user-facing behavior or settings.
+  4. Update this README if you change user-facing behavior or settings, and add a line
+     under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
   5. Describe what changed and why, and add a screenshot for UI changes.
 - **Keep secrets out.** Never commit API keys, `.env` files, certificates, or recordings.
   Only add assets you have the right to share (original work or compatible licenses).
