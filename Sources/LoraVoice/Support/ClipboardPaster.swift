@@ -92,9 +92,16 @@ final class ClipboardPaster {
     /// Writes `text` to the clipboard, sends Cmd+V, and schedules restoration of
     /// the user's original clipboard. Returns `false` if the pasteboard write
     /// fails (callers should treat that as "nothing was pasted").
+    ///
+    /// A leading space (context-aware paste) is pasted with the text, unless `typeLeadingSpace`:
+    /// then it's typed as a real keypress first. Only for a Chromium browser's address bar, which
+    /// trims leading spaces from pasted text ("best pizza in" + " Paris" became "best pizza
+    /// inParis"). Typing it everywhere made keyboard-sound apps click twice.
     @discardableResult
-    func paste(_ text: String) -> Bool {
+    func paste(_ text: String, typeLeadingSpace: Bool = false) -> Bool {
         guard !text.isEmpty else { return false }
+        let typeLeadingSpace = typeLeadingSpace && text.hasPrefix(" ") && text.count > 1
+        let text = typeLeadingSpace ? String(text.dropFirst()) : text
 
         let original = originalSnapshotForNewPaste()
 
@@ -111,6 +118,7 @@ final class ClipboardPaster {
         // until someone else copies — which is exactly what we want to detect.
         ownedChangeCount = pasteboard.changeCount
 
+        if typeLeadingSpace { Self.sendSpace() }
         Self.sendPasteShortcut()
         scheduleRestore()
         return true
@@ -166,6 +174,12 @@ final class ClipboardPaster {
         pendingRestore = nil
         originalClipboard = nil
         ownedChangeCount = nil
+    }
+
+    private static func sendSpace() {
+        let source = CGEventSource(stateID: .combinedSessionState)
+        CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Space), keyDown: true)?.post(tap: .cghidEventTap)
+        CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_Space), keyDown: false)?.post(tap: .cghidEventTap)
     }
 
     private static func sendPasteShortcut() {

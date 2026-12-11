@@ -57,6 +57,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var recordingProcessingTask: Task<Void, Never>?
     private var isCapturingShortcut = false
     private let clipboardPaster = ClipboardPaster()
+    /// The text before the cursor, read off the main thread when recording starts (`FocusedText`).
+    private var focusCapture: Task<FocusedText.Snapshot, Never>?
+    /// `focusCapture`'s result once it's in, so the paste never has to wait on it.
+    private var focusSnapshot: FocusedText.Snapshot?
+    private var focusCaptureID = 0
+    /// The last few dictations, in memory only, for the `stt_prompt` hint.
+    private var recentDictations = RecentDictations()
+    /// Bumped at every start, stop, and cancel so a live session that finishes opening late
+    /// (after the nearby-text read) knows its recording is over.
+    private var liveStartGeneration = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         appSettings.applyAppearance()
@@ -114,6 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         inputVolume.recoverIfNeeded()
 
         UpdateChecker.shared.checkIfDue()
+
+        // Electron apps only expose their text fields to Accessibility when asked.
+        ElectronAccessibility.start()
+        // Work out learned words now so the first dictation doesn't pay for the spell checks.
+        DispatchQueue.main.async { [appSettings] in _ = appSettings.learnedTerms }
 
         // First run (or no API key yet): walk through the few things Lora Voice needs.
         if !appSettings.hasCompletedOnboarding || !appSettings.hasAssemblyAIApiKey {
@@ -330,6 +345,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         isStartingRecording = true
         let startedAt = DispatchTime.now().uptimeNanoseconds
         showRecordingUIImmediately()
+        liveStartGeneration += 1
+        startFocusCapture()
         let runID = recordingStatus.recordingRunID
 
         // Give AppKit a single run-loop turn to present the indicator, then start capture
@@ -484,26 +501,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             self?.recordingStatus.liveTranscript = text
         }
 
+        // With nearby text on, the request's config must wait for the Accessibility read (up to
+        // ~200 ms), so the async path below buffers audio meanwhile.
+        let waitsForContext = appSettings.useNearbyText
+        if !waitsForContext { transcriber.dictationContext = DictationContext() }
+
         // Fast path: engines like AssemblyAI Dictation open their live upload session
         // synchronously without awaiting a WebSocket handshake. Starting immediately avoids
         // an extra MainActor Task hop and ensures short recordings never miss the live path.
-        do {
-            if try transcriber.beginLiveTranscriptionImmediately() {
-                let audioDrain = LiveAudioDrain { samples in
-                    transcriber.appendLiveAudio(samples, sampleRate: sampleRate)
+        if !waitsForContext {
+            do {
+                if try transcriber.beginLiveTranscriptionImmediately() {
+                    let audioDrain = LiveAudioDrain { samples in
+                        transcriber.appendLiveAudio(samples, sampleRate: sampleRate)
+                    }
+                    liveAudioDrain = audioDrain
+                    recorder.beginLiveSampleDelivery { samples in audioDrain.yield(samples) }
+                    isLiveTranscribing = true
+                    let liveElapsed = Double(DispatchTime.now().uptimeNanoseconds - recordingStartedAt) / 1_000_000
+                    lastLiveStartMs = (liveElapsed * 10).rounded() / 10
+                    return
                 }
-                liveAudioDrain = audioDrain
-                recorder.beginLiveSampleDelivery { samples in audioDrain.yield(samples) }
-                isLiveTranscribing = true
-                let liveElapsed = Double(DispatchTime.now().uptimeNanoseconds - recordingStartedAt) / 1_000_000
-                lastLiveStartMs = (liveElapsed * 10).rounded() / 10
+            } catch {
+                recorder.endLiveSampleDelivery()
+                recordingStatus.supportsLiveTranscript = false
+                print("[Lora Voice] Live transcription unavailable: \(error.localizedDescription)")
                 return
             }
-        } catch {
-            recorder.endLiveSampleDelivery()
-            recordingStatus.supportsLiveTranscript = false
-            print("[Lora Voice] Live transcription unavailable: \(error.localizedDescription)")
-            return
         }
 
         // Async path (WebSocket engines): tap the mic immediately and buffer chunks until
@@ -520,8 +544,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         liveAudioDrain = audioDrain
         recorder.beginLiveSampleDelivery { samples in audioDrain.yield(samples) }
 
+        let generation = liveStartGeneration
         Task { @MainActor in
             do {
+                if waitsForContext {
+                    transcriber.dictationContext = await dictationContext()
+                }
                 try await transcriber.beginLiveTranscription()
                 // Recording may have stopped during the async begin — don't attach late, but DO
                 // close the session that just finished opening. Leaving it open leaks it against
@@ -529,7 +557,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 // off the live path too (a quick recording cascades into several slow ones).
                 // Cancel closes gracefully in the background and sets the engine's closingTask,
                 // so the next recording serializes on it as usual.
-                guard recorder.isRecording, transcriber === self.transcriber else {
+                guard recorder.isRecording, transcriber === self.transcriber, generation == self.liveStartGeneration else {
                     recorder.endLiveSampleDelivery()
                     audioDrain.cancel()
                     if self.liveAudioDrain === audioDrain { self.liveAudioDrain = nil }
@@ -565,6 +593,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // Pre-capture the clipboard off `@MainActor` now so it overlaps completely with the
         // tail wait and network round trip instead of stalling right before Cmd+V.
         clipboardPaster.prepareSnapshot()
+        liveStartGeneration += 1
         let operationID = UUID()
         activeProcessingOperationID = operationID
         recordingProcessingTask = Task { @MainActor in
@@ -659,6 +688,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     }
                 }
                 if modelTranscript == nil {
+                    // The live request never opened, so its hint wasn't set; a failed live
+                    // request keeps the one it was sent with.
+                    if !wasLive {
+                        transcriber.dictationContext = appSettings.useNearbyText ? await dictationContext() : DictationContext()
+                        try ensureProcessingOperationActive(operationID)
+                    }
                     modelTranscript = try await transcriber.transcribe(recording)
                     try ensureProcessingOperationActive(operationID)
                 }
@@ -705,10 +740,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 await clipboardPaster.awaitPreparedSnapshotIfNeeded()
                 let clipboardWaitMs = Self.roundTenths(Date().timeIntervalSince(clipboardWaitStart) * 1000)
                 try ensureProcessingOperationActive(operationID)
+                // Fit the text to what's before the cursor (space, first letter's case). The
+                // read finished during recording, so this almost never waits.
+                var pastedText = finalTranscript
+                var typeLeadingSpace = false
+                var nearby = focusSnapshot
+                if nearby == nil, appSettings.contextAwarePaste { nearby = await focusCapture?.value }
+                try ensureProcessingOperationActive(operationID)
+                if appSettings.contextAwarePaste, let snapshot = nearby, !snapshot.isSecure {
+                    let vocabulary = appSettings.activeVocabulary
+                    pastedText = ContextAwarePaste.adjust(finalTranscript, before: snapshot.textBeforeCursor) {
+                        NameAwareCase.lowercasingFirstWord($0, vocabulary: vocabulary)
+                    }
+                    typeLeadingSpace = snapshot.isBrowserAddressBar
+                }
                 DispatchQueue.main.async { [indicator] in
                     indicator.hide()
                 }
-                let pasteDuration = pasteTranscript(finalTranscript) ?? 0
+                let pasteDuration = pasteTranscript(pastedText, typeLeadingSpace: typeLeadingSpace) ?? 0
                 let clipboardSnapshotHit = clipboardPaster.lastPasteUsedPreparedSnapshot
                 let totalToPasteDuration = Date().timeIntervalSince(stopRequestedAt)
                 finishProcessingOperation(operationID)
@@ -716,6 +765,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 // Kick off recorder prewarm asynchronously right away so rapid consecutive
                 // dictations don't wait behind the stop cue or volume restore fade.
                 prewarmRecorderIfAuthorized()
+                // Remembered (in memory only) as a hint for the next dictations, never from a
+                // password field.
+                if appSettings.useNearbyText, nearby?.isSecure != true {
+                    recentDictations.add(pastedText.trimmingCharacters(in: .whitespaces))
+                }
                 // The stop cue signals "your text has been pasted", so it's gated on
                 // transcription completing. The volume restore is CoreAudio-fast now, so
                 // the wait below is effectively zero and the cue plays at full volume.
@@ -793,6 +847,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
+    // MARK: - Text before the cursor
+
+    /// Reads the focused field in the background; the mic is already starting, so this never
+    /// delays the first word. Nothing is read when both nearby text and context-aware paste are off.
+    private func startFocusCapture() {
+        if !appSettings.useNearbyText { recentDictations.removeAll() }
+        focusSnapshot = nil
+        focusCaptureID += 1
+        guard appSettings.useNearbyText || appSettings.contextAwarePaste else {
+            focusCapture = nil
+            return
+        }
+        let limit = STTPrompt.maxTextBeforeCursor
+        let checkAddressBar = appSettings.contextAwarePaste
+        let capture = Task.detached(priority: .userInitiated) {
+            FocusedText.capture(maxCharacters: limit, checkBrowserAddressBar: checkAddressBar)
+        }
+        focusCapture = capture
+        let id = focusCaptureID
+        Task { @MainActor [weak self] in
+            let snapshot = await capture.value
+            guard let self, self.focusCaptureID == id else { return }
+            self.focusSnapshot = snapshot
+        }
+    }
+
+    /// The hint for this dictation. Waits at most ~200 ms for the Accessibility read, so a slow
+    /// app only costs the hint, not the dictation.
+    private func dictationContext() async -> DictationContext {
+        guard appSettings.useNearbyText, let capture = focusCapture else { return DictationContext() }
+        let snapshot = await withTaskGroup(of: FocusedText.Snapshot?.self) { group in
+            group.addTask { await capture.value }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard let snapshot else {
+            print("[Lora Voice] Nearby text: the focused app didn't answer in time; skipped")
+            return DictationContext(recentDictations: recentDictations.current())
+        }
+        // A password field: send nothing from this moment, not even earlier dictations.
+        if snapshot.isSecure {
+            print("[Lora Voice] Nearby text: password field; nothing sent")
+            return DictationContext()
+        }
+        let context = DictationContext(recentDictations: recentDictations.current(), textBeforeCursor: snapshot.textBeforeCursor)
+        // Counts only: the text itself is private and never logged.
+        print("[Lora Voice] Nearby text: \(context.textBeforeCursor?.count ?? 0) chars before cursor, \(context.recentDictations.count) recent dictations")
+        return context
+    }
+
     private func cancelRecording() {
         guard hasActiveDictationOperation else {
             return
@@ -809,6 +918,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }()
 
         activeProcessingOperationID = nil
+        liveStartGeneration += 1
         recordingProcessingTask?.cancel()
         recordingProcessingTask = nil
         isProcessingRecording = false
@@ -861,13 +971,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @discardableResult
-    private func pasteTranscript(_ text: String?) -> TimeInterval? {
+    private func pasteTranscript(_ text: String?, typeLeadingSpace: Bool = false) -> TimeInterval? {
         guard let text, !text.isEmpty else {
             return nil
         }
 
         let pasteStart = Date()
-        guard clipboardPaster.paste(text) else {
+        guard clipboardPaster.paste(text, typeLeadingSpace: typeLeadingSpace) else {
             logPasteEvent("Pasteboard preparation failed", since: pasteStart, text: text)
             return nil
         }

@@ -78,6 +78,10 @@ final class AppSettings: ObservableObject {
     private let assemblyAIApiKeyAccount = "assemblyAIApiKey"
     private let hasCompletedOnboardingKey = "hasCompletedOnboarding"
     private let recordingTailMillisecondsKey = "recordingTailMilliseconds"
+    private let useNearbyTextKey = "useNearbyText"
+    private let contextAwarePasteKey = "contextAwarePaste"
+    private let learnWordsFromHistoryKey = "learnWordsFromHistory"
+    private let removedLearnedTermsKey = "removedLearnedTerms"
 
     var appAppearance: AppAppearance {
         get {
@@ -339,6 +343,7 @@ final class AppSettings: ObservableObject {
         set {
             let limitedItems = TranscriptHistoryRetention.retainNewest(newValue)
             cachedTranscriptHistory = limitedItems
+            learnedTermsCache = nil
             objectWillChange.send()
             persistTranscriptHistory(limitedItems)
         }
@@ -358,6 +363,7 @@ final class AppSettings: ObservableObject {
             [item] + transcriptHistory.filter { $0.id != item.id }
         )
         cachedTranscriptHistory = limitedItems
+        learnedTermsCache = nil
         objectWillChange.send()
 
         let defaults = PreferencesStore.shared
@@ -615,6 +621,7 @@ final class AppSettings: ObservableObject {
         }
         set {
             cachedVocabulary = newValue
+            learnedTermsCache = nil
             objectWillChange.send()
             PreferencesStore.shared.set(newValue, forKey: vocabularyKey)
         }
@@ -636,6 +643,78 @@ final class AppSettings: ObservableObject {
     /// The vocabulary actually applied to transcription — empty when the toggle is off.
     var activeVocabulary: [String] {
         vocabularyEnabled ? vocabulary : []
+    }
+
+    // MARK: - Learned words
+
+    /// Learn uncommon words (names, products, jargon) from history and send them to AssemblyAI as
+    /// key terms (`LearnedTerms`). On by default.
+    var learnWordsFromHistory: Bool {
+        get { PreferencesStore.shared.object(forKey: learnWordsFromHistoryKey) as? Bool ?? true }
+        set {
+            objectWillChange.send()
+            PreferencesStore.shared.set(newValue, forKey: learnWordsFromHistoryKey)
+        }
+    }
+
+    /// Learned words the user removed; never learned again.
+    var removedLearnedTerms: [String] {
+        get { PreferencesStore.shared.stringArray(forKey: removedLearnedTermsKey) ?? [] }
+        set {
+            learnedTermsCache = nil
+            objectWillChange.send()
+            PreferencesStore.shared.set(newValue, forKey: removedLearnedTermsKey)
+        }
+    }
+
+    private var learnedTermsCache: [String]?
+
+    /// Uncommon words from history (see `LearnedTerms`), worked out on first use after a change.
+    /// Shown in Settings → Vocabulary even when learning is off, so the switch shows what it does.
+    @MainActor
+    var learnedTerms: [String] {
+        if let learnedTermsCache { return learnedTermsCache }
+        let terms = LearnedTerms.extract(
+            from: transcriptHistory.map(\.transcript),
+            excluding: vocabulary + removedLearnedTerms,
+            isKnownWord: NameAwareCase.isKnownWord
+        )
+        learnedTermsCache = terms
+        return terms
+    }
+
+    /// What's sent to AssemblyAI as key terms: the vocabulary first, then learned words. Learned
+    /// words are hints only: `VocabularyCorrector` uses `activeVocabulary` alone.
+    @MainActor
+    var speechKeyterms: [String] {
+        learnWordsFromHistory ? activeVocabulary + learnedTerms : activeVocabulary
+    }
+
+    func removeLearnedTerm(_ term: String) {
+        guard !removedLearnedTerms.contains(where: { $0.caseInsensitiveCompare(term) == .orderedSame }) else { return }
+        removedLearnedTerms.append(term)
+    }
+
+    // MARK: - Text before the cursor
+
+    /// Send a little of the text before the cursor, and the last few dictations, to AssemblyAI as
+    /// part of the `stt_prompt` hint (`STTPrompt`). Secrets are removed first. On by default.
+    var useNearbyText: Bool {
+        get { PreferencesStore.shared.object(forKey: useNearbyTextKey) as? Bool ?? true }
+        set {
+            objectWillChange.send()
+            PreferencesStore.shared.set(newValue, forKey: useNearbyTextKey)
+        }
+    }
+
+    /// Add a leading space and fix the first letter's case to fit the text before the cursor
+    /// (`ContextAwarePaste`). Stays on this Mac. On by default.
+    var contextAwarePaste: Bool {
+        get { PreferencesStore.shared.object(forKey: contextAwarePasteKey) as? Bool ?? true }
+        set {
+            objectWillChange.send()
+            PreferencesStore.shared.set(newValue, forKey: contextAwarePasteKey)
+        }
     }
 
     /// User-defined transcript corrections ("misheard text" → "desired text"), applied

@@ -7,6 +7,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import IOKit
+import LoraVoiceCore
 import SwiftUI
 
 protocol Transcribing: AnyObject {
@@ -42,6 +43,9 @@ protocol Transcribing: AnyObject {
     /// Registers a handler called on the main actor with partial transcript text, for live
     /// display in the recording window. Engines without partial results ignore it.
     @MainActor func setLiveTranscriptHandler(_ handler: ((String) -> Void)?)
+
+    /// The nearby text and recent dictations for the next request (`stt_prompt`).
+    @MainActor var dictationContext: DictationContext { get set }
 
     /// Optional network/server timing breakdown from the most recent transcription call.
     @MainActor var lastTranscriptionDiagnostics: ProviderTranscriptionDiagnostics? { get }

@@ -48,7 +48,10 @@ directly for what you use.
 
 - Native SwiftUI menu bar app with no dependencies beyond Apple frameworks
 - Audio streams to AssemblyAI while you speak, so text is ready almost as soon as you stop
-- Custom vocabulary and topic hints for names, brands, and jargon
+- Custom vocabulary and topic hints for names, brands, and jargon, plus names and terms learned
+  from your history
+- Reads the text before your cursor to adapt: adds a space and fixes the first letter's case when
+  pasting, and (optionally) sends it to AssemblyAI as a hint, with secrets removed first
 - Left/right modifier shortcuts (for example right ⌘), with Toggle, Hold, or Auto behavior
 - Microphone priority list with automatic fallback when a mic is unplugged
 - Local history of your last 100 dictations, with playback of the last 10 recordings
@@ -92,8 +95,9 @@ On first launch a short setup window walks you through three steps:
    [AssemblyAI dashboard](https://www.assemblyai.com/dashboard/api-keys). Lora Voice checks
    it with AssemblyAI before saving.
 2. **Allow microphone access.**
-3. **Allow Accessibility.** This lets your shortcut work in every app and lets Lora Voice
-   paste into the focused text field.
+3. **Allow Accessibility.** This lets your shortcut work in every app, lets Lora Voice
+   paste into the focused text field, and lets it read the text just before your cursor
+   (never password fields).
 
 Each step ticks off as soon as it's done. You can reopen setup any time from the menu bar
 icon → **Setup Guide…**.
@@ -143,8 +147,8 @@ Settings save as you change them. Open them from the menu bar icon → **Setting
 | Section | What's there |
 | --- | --- |
 | **Home** | Setup status, dictation stats, and history. Hover an entry to copy it, play its audio, or show it in Finder. |
-| **AssemblyAI** | API key (with a Verify button) and the **Topic** hint (Software Engineering, Business, Medical, Legal, and more, or your own description) |
-| **Vocabulary** | Names, brands, and jargon sent to AssemblyAI as key terms |
+| **AssemblyAI** | API key (with a Verify button), the **Topic** hint (Software Engineering, Business, Medical, Legal, and more, or your own description), and **Text Before Your Cursor**: use it as a hint, and context-aware paste |
+| **Vocabulary** | Names, brands, and jargon sent to AssemblyAI as key terms, and words learned from history (each one can be removed) |
 | **Shortcuts** | Add, change, or remove shortcuts and choose Toggle, Hold, or Auto |
 | **Microphone** | System default or a priority list, input boost, auto gain, and keeping the mic warm |
 | **Sound** | Start/stop sound (Sound 1 or Sound 2) and volume, and what happens to other apps' audio while you dictate |
@@ -170,10 +174,16 @@ Shortcut → indicator + mic capture → audio streamed to AssemblyAI while you 
 ```
 
 Lora Voice sends each recording to AssemblyAI's live dictation endpoint as one streamed
-upload. The request includes your vocabulary (`keyterms_prompt`), your topic (`stt_prompt`), and
-a short formatting instruction (`llm_instruction`, in `rewrite_mode: fast`). Locally, Lora Voice only
-tidies whitespace and drops a trailing period before pasting. It restores your clipboard
-afterwards.
+upload. The request includes your vocabulary and learned words (`keyterms_prompt`), a hint
+(`stt_prompt`) made of your topic plus, when enabled, up to 1,000 characters before your cursor
+and your last few dictations, and a short formatting instruction (`llm_instruction`, in
+`rewrite_mode: fast`). Locally, Lora Voice tidies whitespace, drops a trailing period, and (with
+context-aware paste) adds a leading space or lowercases the first word to fit the text before
+the cursor. It restores your clipboard afterwards.
+
+Learned words are names and terms (mixed case like "FAXedge", or capitalized mid-sentence and
+unknown to the spell checker) that appear in at least two dictations. They only help recognition;
+they never rewrite your text.
 
 Recordings are limited to 20 minutes per dictation, which is AssemblyAI's limit. Dictation
 is English-only for now.
@@ -182,6 +192,13 @@ is English-only for now.
 
 - Audio and your vocabulary and topic are sent to AssemblyAI only while you dictate. There's no
   telemetry.
+- Text before your cursor is read once when you start talking, using Accessibility. Password
+  fields are never read. With **Use it for better accuracy** on, up to 1,000 characters of it and
+  your last few dictations (kept in memory only, for 30 minutes) are sent with the request. API
+  keys, tokens, passwords, private keys, card numbers, and US Social Security numbers are
+  replaced with `[redacted]` on your Mac before anything is sent, and words that look like keys are
+  never learned. Context-aware paste uses the text locally only. Turn either off in
+  **Settings → AssemblyAI**.
 - Once a day, Lora Voice asks GitHub's public API for the latest release's version number
   (`api.github.com/repos/edwinencomienda/lora-voice/releases/latest`). The request carries no
   account, settings or usage data, and it never downloads or installs anything on its own. Turn

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import LoraVoiceCore
 
 /// Cloud transcription via AssemblyAI's **Dictation API** (Universal-3.5 Pro + built-in LLM cleanup).
 ///
@@ -14,7 +15,10 @@ import Foundation
 ///   (`audio/pcm` needs `sample_rate` + `channels` in config; `audio/wav` reads them from the header).
 /// - Response: `text` (verbatim) and `llm_response` (cleaned: fillers removed, self-corrections
 ///   resolved, punctuation). Cleanup runs by default; on a rewrite timeout (`llm_error`) we use `text`.
-/// - We send a hardcoded `llm_instruction` (cleanup + grammar fixes) and the user's topic as `stt_prompt`.
+/// - We send a hardcoded `llm_instruction` (cleanup + grammar fixes). `stt_prompt` carries the
+///   user's topic plus, when enabled, the text before the cursor and recent dictations, with
+///   secrets removed first (`STTPrompt`, `SecretRedactor`). `keyterms_prompt` carries the
+///   vocabulary plus words learned from history (`LearnedTerms`).
 /// - Connection warming: we use a dedicated ephemeral `URLSession` and call `GET /warm` ahead of time
 ///   (at prewarm, wake, and bounded keep-alive while the mic is warm) — never inline before POST — so
 ///   the HTTP/2 socket is already open when recording starts, cutting ~400 ms off short/cold clips.
@@ -76,6 +80,9 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
     private var keepAliveTask: Task<Void, Never>?
     private var wakeObserver: NSObjectProtocol?
     private(set) var lastTranscriptionDiagnostics: ProviderTranscriptionDiagnostics?
+    /// Set by the app before each dictation's request opens: what's on screen around the cursor
+    /// and recent dictations. The topic is added from settings when the request is built.
+    @MainActor var dictationContext = DictationContext()
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -158,12 +165,13 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
     /// Dictation is configured for English for now.
     private let language = "en"
 
-    private func keyterms() -> [String] {
+    @MainActor private func keyterms() -> [String] {
         var terms: [String] = []
+        var seen = Set<String>()
         var chars = 0
-        for raw in settings.activeVocabulary {
+        for raw in settings.speechKeyterms {
             let term = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !term.isEmpty, terms.count < Self.maxKeyterms else { continue }
+            guard !term.isEmpty, terms.count < Self.maxKeyterms, seen.insert(term.lowercased()).inserted else { continue }
             guard chars + term.count <= Self.maxKeytermChars else { break }
             terms.append(term)
             chars += term.count
@@ -172,14 +180,17 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
     }
 
     /// The `config` JSON part. `pcm` = raw PCM upload (needs explicit format); false for WAV.
-    private func configJSON(pcm: Bool) -> Data {
+    @MainActor private func configJSON(pcm: Bool) -> Data {
         var config: [String: Any] = ["llm_instruction": Self.llmInstruction, "rewrite_mode": "fast"]
         if pcm {
             config["sample_rate"] = sampleRate
             config["channels"] = 1
         }
         config["language_codes"] = [language]
-        if let topic = settings.dictationTopicPrompt { config["stt_prompt"] = topic }
+        var context = dictationContext
+        context.description = settings.dictationTopicPrompt
+        // Secrets are removed from every part inside `STTPrompt.text` before it's sent.
+        if let prompt = STTPrompt.text(for: context) { config["stt_prompt"] = prompt }
         let terms = keyterms()
         if !terms.isEmpty { config["keyterms_prompt"] = terms }
         return (try? JSONSerialization.data(withJSONObject: config)) ?? Data("{}".utf8)
@@ -236,7 +247,7 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
         }
         let key = try apiKey()
         let boundary = Self.makeBoundary()
-        var body = Self.multipartPrefix(boundary: boundary, config: configJSON(pcm: false), audioContentType: "audio/wav", filename: "audio.wav")
+        var body = Self.multipartPrefix(boundary: boundary, config: await configJSON(pcm: false), audioContentType: "audio/wav", filename: "audio.wav")
         body.append(audio.pcm16WavData())
         body.append(Self.multipartSuffix(boundary: boundary))
 

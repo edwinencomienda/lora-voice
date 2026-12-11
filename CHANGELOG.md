@@ -7,6 +7,18 @@ for how releases are made.
 
 ## [Unreleased]
 
+### Added
+
+- Context-aware paste. Lora Voice reads the text just before your cursor and adds a space or
+  fixes the first letter's case so the dictation fits ("I think we should" + "Ship it" pastes as
+  " ship it"). Works in terminals and Claude Code's prompt, and types the space in Chrome-style
+  address bars, which drop a pasted one. Never reads password fields.
+- Better accuracy from nearby text. The text before your cursor and your last few dictations are
+  sent to AssemblyAI as a hint, after API keys, passwords, card numbers, and other secrets are
+  removed on your Mac. Both switches are in **Settings → AssemblyAI → Text Before Your Cursor**.
+- Learned words. Names and terms you dictate at least twice are sent to AssemblyAI as key terms
+  alongside your vocabulary. See and remove them in **Settings → Vocabulary**.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

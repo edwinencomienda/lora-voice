@@ -55,6 +55,22 @@ extension SettingsView {
             }
 
             Section {
+                Toggle(isOn: binding(\.useNearbyText)) {
+                    Text("Use it for better accuracy")
+                    Text("Sends a little of the text before your cursor, and your last few dictations, to AssemblyAI as a hint.")
+                }
+                Toggle(isOn: binding(\.contextAwarePaste)) {
+                    Text("Context-aware paste")
+                    Text("Adds a space and fixes capitals to fit it. Stays on this Mac.")
+                }
+            } header: {
+                Text("Text Before Your Cursor")
+            } footer: {
+                Text("Read once when you start talking. Never password fields, other windows, or your clipboard. API keys, passwords, and card numbers are removed before anything is sent.")
+                    .formFooterStyle()
+            }
+
+            Section {
                 LabeledContent("Model", value: "Universal-3.5 Pro")
                 LabeledContent("Language", value: "English")
                 LabeledContent("Cleanup") {
@@ -169,15 +185,57 @@ extension SettingsView {
                     .formFooterStyle()
             }
             .opacity(settings.vocabularyEnabled ? 1 : 0.5)
+
+            learnedWordsSection
+        }
+    }
+
+    private var learnedWordsSection: some View {
+        let learned = settings.learnedTerms
+        return Section {
+            Toggle(isOn: binding(\.learnWordsFromHistory)) {
+                Text("Learn words from history")
+                Text("Names and terms you've dictated at least twice are sent as key terms too.")
+            }
+            if settings.learnWordsFromHistory {
+                if learned.isEmpty {
+                    Text("Nothing learned yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    FlowLayout(spacing: 6, lineSpacing: 6) {
+                        ForEach(learned, id: \.self) { word in
+                            chip(word, removeHelp: "Forget \(word)") { settings.removeLearnedTerm(word) }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        } header: {
+            HStack {
+                Text("Learned From History")
+                Spacer()
+                if settings.learnWordsFromHistory, !learned.isEmpty {
+                    Text(learned.count.formatted())
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } footer: {
+            Text("Hints only: learned words help AssemblyAI recognize them but never change your text. Remove one to stop it being learned again.")
+                .formFooterStyle()
         }
     }
 
     private func vocabularyChip(_ word: String, index: Int) -> some View {
+        chip(word, removeHelp: "Remove \(word)") { removeVocabularyWord(at: index) }
+    }
+
+    private func chip(_ word: String, removeHelp: String, onRemove: @escaping () -> Void) -> some View {
         HStack(spacing: 5) {
             Text(word)
                 .font(.callout)
             Button {
-                removeVocabularyWord(at: index)
+                onRemove()
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 8, weight: .bold))
@@ -186,8 +244,8 @@ extension SettingsView {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
-            .help("Remove \(word)")
-            .accessibilityLabel("Remove \(word)")
+            .help(removeHelp)
+            .accessibilityLabel(removeHelp)
         }
         .padding(.leading, 10)
         .padding(.trailing, 5)
