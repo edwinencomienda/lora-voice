@@ -7,6 +7,8 @@ for how releases are made.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Added
 
 - Context-aware paste. Lora Voice reads the text just before your cursor and adds a space or
@@ -37,6 +39,7 @@ for how releases are made.
   and drag Lora Voice to Applications. It's signed and notarized by Apple and runs on Apple
   silicon and Intel Macs with macOS 14 or later.
 
-[Unreleased]: https://github.com/edwinencomienda/lora-voice/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/edwinencomienda/lora-voice/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/edwinencomienda/lora-voice/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/edwinencomienda/lora-voice/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/edwinencomienda/lora-voice/releases/tag/v0.1.0
