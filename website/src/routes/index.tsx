@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { VoiceScene } from '../VoiceScene'
 
 export const Route = createFileRoute('/')({ component: Home })
 
@@ -8,174 +9,130 @@ const REPO_URL = 'https://github.com/edwinencomienda/lora-voice'
 const DOWNLOAD_URL = `${REPO_URL}/releases/latest/download/LoraVoice.dmg`
 const SETUP_URL = `${REPO_URL}#install`
 
-/**
- * What someone says (shown live in the floating pill, ums and all) and the clean sentence
- * Lora Voice pastes at their cursor.
- */
 const PHRASES = [
-  {
-    spoken: 'um so the new build is ready for review',
-    written: 'The new build is ready for review.',
-  },
-  {
-    spoken: 'can you uh test it on tuesday no wait wednesday',
-    written: 'Can you test it on Wednesday?',
-  },
-  {
-    spoken: 'remind me to call Priya at three actually make it four',
-    written: 'Remind me to call Priya at four.',
-  },
+  { app: 'Mail', spoken: 'let’s meet Tuesday, no wait, Wednesday at ten AM', written: 'Let’s meet Wednesday at 10 AM.' },
+  { app: 'Messages', spoken: 'um can you send me the photos from yesterday', written: 'Can you send me the photos from yesterday?' },
+  { app: 'Notes', spoken: 'call Priya at three, actually make it four', written: 'Call Priya at four' },
 ]
 
-type Phase = 'idle' | 'listening' | 'transcribing' | 'pasted'
-
-const WORD_MS = 200
-
-function Home() {
+function Demo() {
   const [index, setIndex] = useState(0)
-  const [phase, setPhase] = useState<Phase>('idle')
-  const [heard, setHeard] = useState(0)
-  const [result, setResult] = useState<string | null>(null)
-  const timers = useRef<number[]>([])
+  const [take, setTake] = useState(0)
+  const { app, spoken, written } = PHRASES[index]
 
-  const clearTimers = () => {
-    timers.current.forEach((id) => window.clearTimeout(id))
-    timers.current = []
-  }
-  const after = (ms: number, fn: () => void) => {
-    timers.current.push(window.setTimeout(fn, ms))
-  }
+  return (
+    <section className="demo" aria-label="Interactive dictation examples">
+      <VoiceScene key={take} />
+      <div className="paper">
+        <div className="spoken" key={take}>
+          <span className="bars" aria-hidden="true">
+            {[10, 19, 26, 15, 21, 9].map((height, i) => (
+              <i key={i} style={{ height, animationDelay: `${-i * 0.17}s` }} />
+            ))}
+          </span>
+          <span><span className="sr-only">You say </span>{spoken}</span>
+        </div>
+        <p aria-live="polite"><span className="sr-only">{app} pastes </span>
+          <span className="paste" key={take}>{written}</span>
+        </p>
+      </div>
 
-  /** Dictates phrase `i`, then the next, looping through the list for as long as the page is open. */
-  const dictateFrom = useCallback((i: number) => {
-    const words = PHRASES[i].spoken.split(' ')
-    setIndex(i)
-    setHeard(0)
-    setPhase('listening')
-    words.forEach((_, w) => after(250 + w * WORD_MS, () => setHeard(w + 1)))
-    const stop = 250 + words.length * WORD_MS + 300
-    after(stop, () => setPhase('transcribing'))
-    after(stop + 650, () => {
-      setResult(PHRASES[i].written)
-      setPhase('pasted')
-    })
-    after(stop + 650 + 1600, () => {
-      dictateFrom((i + 1) % PHRASES.length)
-    })
-  }, [])
+      <div className="dock" role="group" aria-label="Choose an app to preview">
+        {PHRASES.map((item, i) => (
+          <button key={item.app} aria-pressed={index === i}
+            onClick={() => { setIndex(i); setTake(t => t + 1) }}>
+            {item.app}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
 
-  const play = useCallback(() => {
-    clearTimers()
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setResult(PHRASES[0].written)
-      setPhase('idle')
-      return
-    }
-    setPhase('idle')
-    after(600, () => dictateFrom(0))
-  }, [dictateFrom])
+function ThemeSwitch() {
+  const [dark, setDark] = useState(false)
 
   useEffect(() => {
-    play()
-    return clearTimers
-  }, [play])
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    function sync() {
+      const theme = document.documentElement.dataset.theme
+      setDark(theme ? theme === 'dark' : system.matches)
+    }
+    sync()
+    system.addEventListener('change', sync)
+    return () => system.removeEventListener('change', sync)
+  }, [])
 
-  const spoken = PHRASES[index].spoken.split(' ').slice(0, heard).slice(-8).join(' ')
-  const showResult = result !== null && phase !== 'listening' && phase !== 'transcribing'
+  function toggle() {
+    const theme = dark ? 'light' : 'dark'
+    document.documentElement.dataset.theme = theme
+    setDark(!dark)
+    try {
+      localStorage.setItem('lora-theme', theme)
+    } catch {
+      // Keep the in-page choice even when storage is disabled.
+    }
+  }
 
+  return (
+    <button className="theme-switch" type="button" role="switch" aria-label="Dark mode"
+      aria-checked={dark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggle}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+      </svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+      </svg>
+    </button>
+  )
+}
+
+function Home() {
   return (
     <div className="page">
       <header className="top">
         <a className="wordmark" href="/">
-          <img src="/favicon.png" alt="" width={22} height={22} />
+          <img src="/favicon.png" alt="" width={32} height={32} />
           Lora Voice
         </a>
         <nav aria-label="Main">
           <a href={SETUP_URL}>Setup guide</a>
           <a href={REPO_URL}>
             <GitHubMark />
-            GitHub
+            GitHub ↗
           </a>
+          <ThemeSwitch />
         </nav>
       </header>
 
       <main className="stage">
-        <img className="app-icon" src="/app-icon.png" alt="" width={72} height={72} />
-        <h1>Lora Voice</h1>
-        <p className="tagline">
-          Dictation for your Mac. Speak in any app, and clean, punctuated text lands at your cursor.
-        </p>
-
-        <figure className="demo" aria-label="A dictation demo">
-          <div className={`pill ${phase}`} aria-hidden="true">
-            <PillContent phase={phase} spoken={spoken} />
-          </div>
-          <p className={`result${showResult ? ' shown' : ''}`} aria-hidden="true">
-            <span key={result ?? ''} className="result-text">
-              {result}
-            </span>
-            <span className="caret" />
+        <div className="intro">
+          <h1>Type with <br />your voice.</h1>
+          <p className="tagline">
+            Press <kbd>⌥</kbd> <kbd>Space</kbd> and speak in any Mac app.
+            Lora Voice cleans up your words and pastes them at your cursor.
           </p>
-          <figcaption className="sr-only">
-            Someone says “can you uh test it on Tuesday, no wait, Wednesday” and Lora Voice
-            pastes “Can you test it on Wednesday?” at the cursor.
-          </figcaption>
-        </figure>
 
-        <div className="actions">
-          <a className="button primary" href={DOWNLOAD_URL}>
-            <DownloadIcon />
-            Download for Mac
-          </a>
-          <a className="button secondary" href={REPO_URL}>
-            <GitHubMark />
-            View on GitHub
-          </a>
+          <div className="actions">
+            <a className="button primary" href={DOWNLOAD_URL}>
+              <DownloadIcon />
+              Download for Mac
+            </a>
+            <a className="button secondary" href={REPO_URL}>
+              <GitHubMark />
+              View on GitHub
+            </a>
+          </div>
+          <p className="fineprint">macOS 14 or later · Apple silicon and Intel</p>
         </div>
-        <p className="fineprint">
-          Free and open source. Powered by AssemblyAI. macOS 14 or later, Apple silicon and Intel.
-        </p>
+        <Demo />
       </main>
+      <footer>
+        <span>Free and open source</span>
+        <span>Requires an AssemblyAI API key</span>
+      </footer>
     </div>
-  )
-}
-
-/** The pill's contents, as Lora Voice's recording indicator draws them. */
-function PillContent({ phase, spoken }: { phase: Phase; spoken: string }) {
-  if (phase === 'transcribing') {
-    return (
-      <>
-        <span className="spinner" />
-        <span className="live">Transcribing…</span>
-      </>
-    )
-  }
-  if (phase === 'pasted') {
-    return (
-      <>
-        <CheckIcon />
-        <span className="live">Pasted</span>
-      </>
-    )
-  }
-  return (
-    <>
-      <span className={`bars${phase === 'listening' ? ' moving' : ''}`}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <i key={i} style={{ animationDelay: `${(i * 157) % 520}ms` }} />
-        ))}
-      </span>
-      <span className={`live${spoken ? '' : ' hint'}`}>{spoken || (phase === 'idle' ? 'Press ⌥ Space and talk' : 'Listening…')}</span>
-    </>
-  )
-}
-
-function CheckIcon() {
-  return (
-    <svg className="check" viewBox="0 0 14 14" aria-hidden="true">
-      <circle cx="7" cy="7" r="7" fill="#34c759" />
-      <path d="M4 7.2l2 2 4-4.4" stroke="#fff" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   )
 }
 

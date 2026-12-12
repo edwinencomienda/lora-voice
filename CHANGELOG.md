@@ -7,6 +7,15 @@ for how releases are made.
 
 ## [Unreleased]
 
+### Added
+
+- An animated website illustration that replays when you select a dictation example and respects reduced motion.
+- A light and dark mode switch on the website that remembers your choice.
+
+### Changed
+
+- Redesigned the website with a transparent logo, an illustration of a typist switching to voice, and interactive examples for Mail, Messages, and Notes.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

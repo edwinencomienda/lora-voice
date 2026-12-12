@@ -17,8 +17,6 @@ export const Route = createRootRoute({
       { title },
       { name: 'description', content: description },
       { name: 'color-scheme', content: 'light dark' },
-      { name: 'theme-color', content: '#e9eef5', media: '(prefers-color-scheme: light)' },
-      { name: 'theme-color', content: '#0e131d', media: '(prefers-color-scheme: dark)' },
       { property: 'og:title', content: title },
       { property: 'og:description', content: description },
       { property: 'og:type', content: 'website' },
@@ -37,9 +35,16 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Apply the saved scheme before the prerendered body paints. */}
+        <script dangerouslySetInnerHTML={{ __html: `
+          try {
+            const theme = localStorage.getItem('lora-theme')
+            if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+          } catch {}
+        ` }} />
       </head>
       <body>
         {children}

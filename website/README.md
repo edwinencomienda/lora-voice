@@ -12,9 +12,16 @@ bun run start    # serve dist/client on PORT (default 3000)
 bun run deploy   # Cloudflare Workers build + wrangler deploy (needs `wrangler login` or CLOUDFLARE_API_TOKEN)
 ```
 
-The page lives in `src/routes/index.tsx`, and all styling is in `src/styles.css`. To change the dictation
-demo, edit `PHRASES`: `spoken` is what the person says (shown live in the recording pill) and
-`written` is the clean sentence Lora Voice pastes.
+The page lives in `src/routes/index.tsx`, and all styling is in `src/styles.css`.
+The interactive demo pairs a spoken phrase with its cleaned text in Mail, Messages, or Notes.
+Select an app in the dock to switch examples or replay the current one. Edit `PHRASES` to
+change the examples. The SVG in `src/VoiceScene.tsx` animates on first load and when an
+example is selected. The keyboard bends, keys pop off, and the computer responds to speech.
+With reduced motion enabled, the illustration and transcript appear immediately and stay
+still. The preview uses no microphone.
+
+The sun and moon switch in the header follows the system appearance until a visitor
+chooses a theme. The browser remembers that choice in local storage under `lora-theme`.
 
 ## Deploying to Laravel Cloud
 
