@@ -1266,13 +1266,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             settings: appSettings,
             outputVolume: outputVolume,
             loginItemController: loginItemController,
-            onShortcutChanged: { [weak self] in
-                self?.hotKeyManager?.register()
-            },
-            onShortcutCapturingChanged: { [weak self] isCapturing in
-                self?.isCapturingShortcut = isCapturing
-                self?.hotKeyManager?.setEnabled(!isCapturing)
-            },
+            onShortcutChanged: { [weak self] in self?.hotKeyManager?.register() },
+            onShortcutCapturingChanged: { [weak self] in self?.setShortcutCapture($0) },
             onAlwaysOnChanged: { [weak self] on in
                 self?.indicator.setAlwaysOn(on)
             },
@@ -1308,6 +1303,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     // MARK: - Setup guide
 
+    private func setShortcutCapture(_ capturing: Bool) {
+        isCapturingShortcut = capturing
+        hotKeyManager?.setEnabled(!capturing)
+    }
+
     @objc private func showOnboardingMenuItem() {
         showOnboarding()
     }
@@ -1319,9 +1319,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return
         }
 
-        let view = OnboardingView(settings: appSettings) { [weak self] in
-            self?.finishOnboarding()
-        }
+        let view = OnboardingView(
+            settings: appSettings,
+            onShortcutChanged: { [weak self] in self?.hotKeyManager?.register() },
+            onShortcutCapturingChanged: { [weak self] in self?.setShortcutCapture($0) },
+            onFinish: { [weak self] in self?.finishOnboarding() }
+        )
         let hostingView = NSHostingView(rootView: view)
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: hostingView.fittingSize),
@@ -1362,10 +1365,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             settingsWindow = nil
         } else if window == onboardingWindow {
             onboardingWindow = nil
-            // Closing setup after adding a key counts as done; without a key it reopens next launch.
-            if appSettings.hasAssemblyAIApiKey {
-                appSettings.hasCompletedOnboarding = true
-            }
             hotKeyManager?.register()
             prewarmRecorderIfAuthorized()
         } else {

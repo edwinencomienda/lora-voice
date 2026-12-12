@@ -24,9 +24,9 @@ struct SettingsView: View {
     @State private var isNavigatingHistory = false
     @State private var sidebarSearch = ""
 
-    // Shortcuts (ShortcutStore isn't observable, so it's mirrored here).
-    @State var shortcuts: [KeyboardShortcut]
-    @State var shortcutMode: ShortcutMode
+    @ObservedObject var shortcutStore = ShortcutStore.shared
+    var shortcuts: [KeyboardShortcut] { shortcutStore.activeShortcuts }
+    var shortcutMode: ShortcutMode { shortcutStore.mode }
     @State var capturingShortcutIndex: Int?
     @State var pendingShortcut: KeyboardShortcut?
 
@@ -69,8 +69,6 @@ struct SettingsView: View {
         self.onMicrophoneWarmDurationChanged = onMicrophoneWarmDurationChanged
         self.onShowSetupGuide = onShowSetupGuide
         _selectedSection = State(initialValue: initialSection)
-        _shortcuts = State(initialValue: ShortcutStore.shared.activeShortcuts)
-        _shortcutMode = State(initialValue: ShortcutStore.shared.mode)
         _recordingTailText = State(initialValue: String(settings.recordingTailMilliseconds))
     }
 

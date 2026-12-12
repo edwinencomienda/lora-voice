@@ -20,6 +20,7 @@ final class HotKeyManager {
     /// Called on an Escape key-down that isn't a configured shortcut. Returns true when it
     /// canceled something, in which case Escape is swallowed so the focused app never sees it.
     private let onEscape: () -> Bool
+    private var isEnabled = true
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var cachedShortcuts: [KeyboardShortcut] = [.defaultShortcut]
@@ -64,6 +65,7 @@ final class HotKeyManager {
     /// Temporarily enable or disable the tap, e.g. while capturing a new shortcut in
     /// settings so existing shortcuts don't fire and interfere.
     func setEnabled(_ enabled: Bool) {
+        isEnabled = enabled
         if let eventTap {
             CGEvent.tapEnable(tap: eventTap, enable: enabled)
         }
@@ -81,7 +83,7 @@ final class HotKeyManager {
             }
         }
         if let eventTap {
-            CGEvent.tapEnable(tap: eventTap, enable: true)
+            CGEvent.tapEnable(tap: eventTap, enable: isEnabled)
         }
     }
 
@@ -132,7 +134,7 @@ final class HotKeyManager {
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         runLoopSource = source
         CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
+        CGEvent.tapEnable(tap: tap, enable: isEnabled)
     }
 
     /// True while every modifier the shortcut requires is still among the live ones
@@ -173,7 +175,7 @@ final class HotKeyManager {
         MainActor.assumeIsolated {
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                 if let eventTap {
-                    CGEvent.tapEnable(tap: eventTap, enable: true)
+                    CGEvent.tapEnable(tap: eventTap, enable: isEnabled)
                 }
                 return Unmanaged.passUnretained(event)
             }

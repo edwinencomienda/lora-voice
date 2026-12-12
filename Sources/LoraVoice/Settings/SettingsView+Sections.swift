@@ -290,23 +290,8 @@ extension SettingsView {
 
                 if let capturingShortcutIndex {
                     VStack(alignment: .leading, spacing: 10) {
-                        ShortcutCaptureRepresentable { captured in
-                            pendingShortcut = captured
-                        }
-                        .frame(height: 44)
-                        .overlay(
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(Color.accentColor, lineWidth: 1.5)
-                                if let pendingShortcut {
-                                    KeyCapsView(shortcut: pendingShortcut.description)
-                                } else {
-                                    Text("Press the new shortcut…")
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .allowsHitTesting(false)
-                        )
+                        ShortcutCaptureField(pending: $pendingShortcut, onCancel: endCapture)
+                            .frame(height: 44)
                         HStack {
                             Spacer()
                             Button("Cancel", action: endCapture)
@@ -319,6 +304,7 @@ extension SettingsView {
                             .disabled(pendingShortcut == nil)
                         }
                     }
+                    .onDisappear(perform: endCapture)
                     .padding(.vertical, 2)
                 } else {
                     Button {
@@ -339,8 +325,7 @@ extension SettingsView {
                 Picker("Behavior", selection: Binding(
                     get: { shortcutMode },
                     set: { newValue in
-                        shortcutMode = newValue
-                        ShortcutStore.shared.mode = newValue
+                        shortcutStore.mode = newValue
                         onShortcutChanged()
                     }
                 )) {
@@ -377,6 +362,7 @@ extension SettingsView {
     }
 
     private func endCapture() {
+        guard capturingShortcutIndex != nil else { return }
         capturingShortcutIndex = nil
         pendingShortcut = nil
         onShortcutCapturingChanged(false)
@@ -387,19 +373,21 @@ extension SettingsView {
             showToast("That shortcut is already assigned")
             return
         }
+        var shortcuts = self.shortcuts
         if index == shortcuts.count {
             shortcuts.append(shortcut)
         } else {
             shortcuts[index] = shortcut
         }
-        ShortcutStore.shared.activeShortcuts = shortcuts
+        shortcutStore.activeShortcuts = shortcuts
         onShortcutChanged()
     }
 
     private func removeShortcut(at index: Int) {
         guard shortcuts.count > 1, shortcuts.indices.contains(index) else { return }
+        var shortcuts = self.shortcuts
         shortcuts.remove(at: index)
-        ShortcutStore.shared.activeShortcuts = shortcuts
+        shortcutStore.activeShortcuts = shortcuts
         onShortcutChanged()
     }
 

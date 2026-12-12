@@ -6,64 +6,78 @@ import SwiftUI
 /// live as it's satisfied (permissions are polled), so the user never has to guess what's left.
 struct OnboardingView: View {
     @ObservedObject var settings: AppSettings
+    let onShortcutChanged: () -> Void
+    let onShortcutCapturingChanged: (Bool) -> Void
     let onFinish: () -> Void
 
     @StateObject private var permissions = PermissionsMonitor()
     @State private var keyDraft: String
     @State private var keyCheck: APIKeyCheckState = .idle
 
-    private let shortcut = ShortcutStore.shared.activeShortcuts.first?.description
-        ?? KeyboardShortcut.defaultShortcut.description
-    private let shortcutMode = ShortcutStore.shared.mode
+    @ObservedObject private var shortcutStore = ShortcutStore.shared
+    @State private var confirmedShortcut: KeyboardShortcut?
+    @State private var capturing = false
+    @State private var pendingShortcut: KeyboardShortcut?
 
-    init(settings: AppSettings, onFinish: @escaping () -> Void) {
+    private var shortcut: KeyboardShortcut { shortcutStore.activeShortcuts.first ?? .defaultShortcut }
+    private var shortcutDone: Bool { !capturing && confirmedShortcut == shortcut }
+
+    init(
+        settings: AppSettings,
+        onShortcutChanged: @escaping () -> Void,
+        onShortcutCapturingChanged: @escaping (Bool) -> Void,
+        onFinish: @escaping () -> Void
+    ) {
         self.settings = settings
+        self.onShortcutChanged = onShortcutChanged
+        self.onShortcutCapturingChanged = onShortcutCapturingChanged
+        if settings.hasCompletedOnboarding {
+            _confirmedShortcut = State(initialValue: ShortcutStore.shared.activeShortcuts.first)
+        }
         self.onFinish = onFinish
         _keyDraft = State(initialValue: settings.assemblyAIApiKey)
     }
 
     private var keyDone: Bool { settings.hasAssemblyAIApiKey && keyCheck != .invalid }
-    private var allDone: Bool { keyDone && permissions.microphoneGranted && permissions.accessibilityGranted }
+    private var allDone: Bool { shortcutDone && keyDone && permissions.microphoneGranted && permissions.accessibilityGranted }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-                .padding(.top, 36)
-                .padding(.bottom, 24)
+                .padding(.top, 28)
+                .padding(.bottom, 16)
 
-            VStack(spacing: 10) {
-                apiKeyStep
-                permissionStep(
-                    number: 2,
-                    title: "Allow microphone access",
-                    detail: "Used only while you're recording.",
-                    done: permissions.microphoneGranted,
-                    buttonTitle: permissions.microphone == .notDetermined ? "Allow" : "Open Settings",
-                    action: permissions.requestMicrophone
-                )
-                permissionStep(
-                    number: 3,
-                    title: "Allow Accessibility",
-                    detail: "Lets your shortcut work in every app and paste the text where your cursor is.",
-                    done: permissions.accessibilityGranted,
-                    buttonTitle: "Open Settings",
-                    action: permissions.requestAccessibility
-                )
-            }
-            .padding(.horizontal, 28)
-
-            tryItHint
+            ScrollView {
+                VStack(spacing: 10) {
+                    apiKeyStep
+                    permissionStep(
+                        number: 2,
+                        title: "Allow microphone access",
+                        detail: "Used only while you're recording.",
+                        done: permissions.microphoneGranted,
+                        buttonTitle: permissions.microphone == .notDetermined ? "Allow" : "Open Settings",
+                        action: permissions.requestMicrophone
+                    )
+                    permissionStep(
+                        number: 3,
+                        title: "Allow Accessibility",
+                        detail: "Lets your shortcut work in every app and paste the text where your cursor is.",
+                        done: permissions.accessibilityGranted,
+                        buttonTitle: "Open Settings",
+                        action: permissions.requestAccessibility
+                    )
+                    shortcutStep
+                }
                 .padding(.horizontal, 28)
-                .padding(.top, 18)
-
-            Spacer(minLength: 20)
+                .padding(.vertical, 4)
+            }
+            .scrollBounceBehavior(.basedOnSize)
 
             footer
                 .padding(.horizontal, 28)
-                .padding(.bottom, 24)
+                .padding(.vertical, 16)
         }
-        .frame(width: 540)
-        .frame(minHeight: 640)
+        .frame(width: 540, height: min(660, (NSScreen.main?.visibleFrame.height ?? 680) - 20))
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear { permissions.start() }
         .onDisappear { permissions.stop() }
@@ -73,19 +87,20 @@ struct OnboardingView: View {
     // MARK: - Header
 
     private var header: some View {
-        VStack(spacing: 10) {
+        HStack(spacing: 14) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 72, height: 72)
+                .frame(width: 54, height: 54)
                 .accessibilityHidden(true)
-            Text("Welcome to Lora Voice")
-                .font(.system(size: 24, weight: .semibold))
-            Text("Fast, accurate dictation in any app, powered by AssemblyAI.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Welcome to Lora Voice")
+                    .font(.system(size: 23, weight: .semibold))
+                Text("Dictate in any app with AssemblyAI.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
         }
-        .multilineTextAlignment(.center)
     }
 
     // MARK: - Steps
@@ -142,18 +157,69 @@ struct OnboardingView: View {
         }
     }
 
-    private var tryItHint: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "sparkles")
-                .foregroundStyle(allDone ? Color.accentColor : Color.secondary)
-            Text("Then press")
-            KeyCapsView(shortcut: shortcut)
-            Text(shortcutMode == .hold ? "and hold it while you speak." : "in any app, speak, and press it again.")
+    private var shortcutStep: some View {
+        StepCard(number: 4, title: "Choose your dictation shortcut", done: shortcutDone) {
+            if capturing {
+                HStack {
+                    ShortcutCaptureField(pending: $pendingShortcut, onCancel: endCapture)
+                        .frame(height: 32)
+                    Button("Cancel", action: endCapture)
+                        .keyboardShortcut(.cancelAction)
+                    Button("Save", action: saveShortcut)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(pendingShortcut == nil || duplicateShortcut)
+                }
+                Text(duplicateShortcut ? "That shortcut is already assigned." : "Press a key combination or tap a modifier on its own.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack {
+                    KeyCapsView(shortcut: shortcut.description)
+                    Spacer()
+                    Button("Change") {
+                        onShortcutCapturingChanged(true)
+                        capturing = true
+                    }
+                    if !shortcutDone {
+                        Button("Keep") { confirmedShortcut = shortcut }
+                    }
+                }
+                Text(shortcutHint)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
         }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity)
-        .opacity(allDone ? 1 : 0.7)
+        .onDisappear(perform: endCapture)
+    }
+
+    private var shortcutHint: String {
+        switch shortcutStore.mode {
+        case .auto: return "Tap to start and stop, or hold while you speak."
+        case .toggle: return "Press once to start and again to stop."
+        case .hold: return "Hold while you speak. Release to stop."
+        }
+    }
+
+    private var duplicateShortcut: Bool {
+        guard let pendingShortcut else { return false }
+        return shortcutStore.activeShortcuts.dropFirst().contains(pendingShortcut)
+    }
+
+    private func saveShortcut() {
+        guard let pendingShortcut, !duplicateShortcut else { return }
+        var shortcuts = shortcutStore.activeShortcuts
+        shortcuts[0] = pendingShortcut
+        shortcutStore.activeShortcuts = shortcuts
+        confirmedShortcut = pendingShortcut
+        endCapture()
+        onShortcutChanged()
+    }
+
+    private func endCapture() {
+        guard capturing else { return }
+        capturing = false
+        pendingShortcut = nil
+        onShortcutCapturingChanged(false)
     }
 
     private var footer: some View {
@@ -169,7 +235,7 @@ struct OnboardingView: View {
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(!settings.hasAssemblyAIApiKey && keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!shortcutDone || (!settings.hasAssemblyAIApiKey && keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
         }
     }
 

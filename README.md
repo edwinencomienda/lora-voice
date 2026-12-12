@@ -89,7 +89,7 @@ make install        # builds a release .app and copies it to /Applications
 open "/Applications/Lora Voice.app"
 ```
 
-On first launch a short setup window walks you through three steps:
+On first launch a short setup window walks you through four steps:
 
 1. **Connect AssemblyAI.** Paste your API key from the
    [AssemblyAI dashboard](https://www.assemblyai.com/dashboard/api-keys). Lora Voice checks
@@ -98,8 +98,13 @@ On first launch a short setup window walks you through three steps:
 3. **Allow Accessibility.** This lets your shortcut work in every app, lets Lora Voice
    paste into the focused text field, and lets it read the text just before your cursor
    (never password fields).
+4. **Choose your dictation shortcut.** Select **Keep** to use **⌥Space** or **Change** to
+   record a key combination or a single modifier, then select **Save**. **Cancel** keeps
+   the previous shortcut. Reopening setup lets you change your primary shortcut without
+   affecting additional shortcuts or the recording mode.
 
-Each step ticks off as soon as it's done. You can reopen setup any time from the menu bar
+Finish setup with **Done** or **Start Dictating**. Closing the window early brings setup back
+on the next launch. You can reopen setup any time from the menu bar
 icon → **Setup Guide…**.
 
 ### Code signing and permissions

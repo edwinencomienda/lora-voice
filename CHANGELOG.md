@@ -9,6 +9,7 @@ for how releases are made.
 
 ### Added
 
+- First-time setup now asks you to keep ⌥Space or choose your own dictation shortcut.
 - An animated website illustration that replays when you select a dictation example and respects reduced motion.
 - A light and dark mode switch on the website that remembers your choice.
 

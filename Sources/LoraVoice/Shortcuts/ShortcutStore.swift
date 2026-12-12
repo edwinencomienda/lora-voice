@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import AudioToolbox
 @preconcurrency import AVFoundation
 import Carbon
@@ -10,7 +11,8 @@ import IOKit
 import SwiftUI
 import LoraVoiceCore
 
-final class ShortcutStore {
+final class ShortcutStore: ObservableObject {
+    let objectWillChange = ObservableObjectPublisher()
     static let shared = ShortcutStore()
     private let unifiedShortcutKey = "unifiedRecordingShortcut"
     private let modeKey = "recordingShortcutMode"
@@ -38,6 +40,7 @@ final class ShortcutStore {
             return result.isEmpty ? [.defaultShortcut] : result
         }
         set {
+            objectWillChange.send()
             let value = newValue.isEmpty ? [KeyboardShortcut.defaultShortcut] : newValue
             PreferencesStore.shared.set(try? JSONEncoder().encode(value), forKey: unifiedShortcutsKey)
         }
@@ -51,7 +54,10 @@ final class ShortcutStore {
             // Existing installations keep their primary toggle shortcut's behavior.
             return PreferencesStore.shared.object(forKey: defaultsKey) != nil || PreferencesStore.shared.object(forKey: legacyDefaultsKey) != nil ? .toggle : .auto
         }
-        set { PreferencesStore.shared.set(newValue.rawValue, forKey: modeKey) }
+        set {
+            objectWillChange.send()
+            PreferencesStore.shared.set(newValue.rawValue, forKey: modeKey)
+        }
     }
 
     private let defaultsKey = "recordingShortcuts"
