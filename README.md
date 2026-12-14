@@ -186,8 +186,8 @@ and finished recordings use `rewrite_mode: fast`. The instruction keeps short re
 separates longer messages into paragraphs, and formats enumerations and independent tasks
 as lists. If a one-line email has a named greeting and a signed closing with a different
 first name, Lora Voice separates the greeting, body, closing, and signature locally.
-It also tidies whitespace and drops the final period on casual replies only for a single
-sentence on one line with at most 12 words. Context-aware paste adjusts spacing and
+It also tidies whitespace and drops the final period from a single sentence on one line,
+regardless of length. Context-aware paste adjusts spacing and
 capitalization to fit the text before the cursor.
 It capitalizes the first word after sentence-ending punctuation or a line break, even when
 an email editor inserts nonbreaking spaces or invisible markers. In Rex, Lora Voice uses the current

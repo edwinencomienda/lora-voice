@@ -11,9 +11,15 @@ final class BasicTranscriptProcessorTests: XCTestCase {
         XCTAssertEqual(BasicTranscriptProcessor.clean("  Um, first   point .\nUh, second point? "), "first point.\nsecond point?")
     }
 
-    func testKeepsPeriodsForLongOrStructuredMessages() {
-        let long = "Please check the deployment logs and let me know when the update is ready."
-        for text in [long, "It works. Thanks.", "Ready? Go ahead.", "Hi Sam,\n\nThanks for checking.", "- Save it.\n- Send it."] {
+    func testSingleSentencePunctuationRegardlessOfLength() {
+        let sentence = "Please check the deployment logs and let me know when the update is ready"
+        XCTAssertEqual(BasicTranscriptProcessor.clean(sentence + "."), sentence)
+        XCTAssertEqual(BasicTranscriptProcessor.clean(sentence + "!"), sentence + "!")
+        XCTAssertEqual(BasicTranscriptProcessor.clean(sentence + "?"), sentence + "?")
+    }
+
+    func testKeepsPeriodsForMultipleSentencesAndStructuredMessages() {
+        for text in ["It works. Thanks.", "Ready? Go ahead.", "Hi Sam,\n\nThanks for checking.", "- Save it.\n- Send it."] {
             XCTAssertEqual(BasicTranscriptProcessor.clean(text), text)
         }
     }

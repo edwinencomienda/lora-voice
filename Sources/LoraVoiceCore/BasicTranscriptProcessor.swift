@@ -46,9 +46,8 @@ public struct BasicTranscriptProcessor {
             }
         }
 
-        // Only short, single-sentence replies get chat-style punctuation.
-        guard cleaned.hasSuffix("."), !cleaned.contains("\n"),
-              cleaned.split(whereSeparator: \.isWhitespace).count <= 12 else { return cleaned }
+        // Drop the final period from a single sentence regardless of word count.
+        guard cleaned.hasSuffix("."), !cleaned.contains("\n") else { return cleaned }
 
         var hasMultipleSentences = false
         cleaned.enumerateSubstrings(in: cleaned.startIndex..<cleaned.endIndex,

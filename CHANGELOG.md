@@ -16,11 +16,12 @@ for how releases are made.
 ### Changed
 
 - Dictation keeps conversational openings like “So yeah” and “All right, perfect” when cleaning up speech.
-- Dictation now asks AssemblyAI to organize longer messages into paragraphs and lists while keeping short replies casual. Longer and multiline messages keep their final period.
+- Dictation now asks AssemblyAI to organize longer messages into paragraphs and lists while keeping short replies casual. Multi-sentence and multiline messages keep their final period.
 - Redesigned the website with a transparent logo, an illustration of a typist switching to voice, and interactive examples for Mail, Messages, and Notes.
 
 ### Fixed
 
+- Single-sentence dictations now drop the final period even when they exceed 12 words.
 - Consecutive dictations in Sublime Text 4 now use the previous paste for spacing and capitalization when cursor text is unavailable.
 - Rex now adjusts spacing and capitalization using the prompt and ignores the default Codex placeholder.
 - History and Paste Last now retain capitalization changes made at paste time.
