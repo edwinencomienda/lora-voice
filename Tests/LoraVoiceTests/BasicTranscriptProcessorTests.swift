@@ -37,6 +37,12 @@ final class BasicTranscriptProcessorTests: XCTestCase {
         }
     }
 
+    func testPreservesConversationalOpenings() {
+        for opener in ["So yeah", "Okay", "All right, perfect", "Hmm", "Ah"] {
+            XCTAssertEqual(BasicTranscriptProcessor.clean("\(opener), let’s go."), "\(opener), let’s go")
+        }
+    }
+
     func testShortRepliesKeepChatPunctuation() {
         XCTAssertEqual(BasicTranscriptProcessor.clean("Awesome, thank you."), "Awesome, thank you")
         XCTAssertEqual(BasicTranscriptProcessor.clean("Use version 2.1."), "Use version 2.1")

@@ -14,6 +14,8 @@ import LoraVoiceCore
 enum FocusedText {
     struct Snapshot: Sendable {
         var textBeforeCursor: String?
+        /// Terminal prompt context for local spacing and casing only.
+        var localPrompt: String?
         /// True when the focused field is a password field (or couldn't be checked). A dictation
         /// into it must not be remembered as context for later ones.
         var isSecure = false
@@ -48,6 +50,12 @@ enum FocusedText {
         }
 
         let bundleID = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+        if bundleID == "com.superlogical.rex" {
+            let prefix = textBeforeCursor(in: focused, maxCharacters: maxCharacters, requireSelection: true)
+            let prompt = prefix.map { TerminalPrompt.rexInput(beforeCursor: $0) }
+                ?? (attribute(focused, kAXValueAttribute) as String?).flatMap { TerminalPrompt.rexInput(fromScreen: $0) }
+            return Snapshot(localPrompt: prompt)
+        }
         if let bundleID, terminalApps.contains(bundleID) {
             let screen: String? = attribute(focused, kAXValueAttribute)
             return Snapshot(textBeforeCursor: screen.flatMap { TerminalPrompt.input(fromScreen: $0) })
@@ -131,7 +139,7 @@ enum FocusedText {
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
-    private static func textBeforeCursor(in element: AXUIElement, maxCharacters: Int) -> String? {
+    private static func textBeforeCursor(in element: AXUIElement, maxCharacters: Int, requireSelection: Bool = false) -> String? {
         // Where the cursor is: the start of the selection (UTF-16 offsets, like NSString).
         if let rangeValue: AXValue = attribute(element, kAXSelectedTextRangeAttribute) {
             var selection = CFRange()
@@ -155,6 +163,7 @@ enum FocusedText {
             }
             if selection.location == 0 { return nil } // cursor at the very start: nothing before it
         }
+        if requireSelection { return nil }
         // No cursor position: only trust a short value (a chat box or single-line field), where the
         // cursor is almost always at the end.
         if let value: String = attribute(element, kAXValueAttribute), (value as NSString).length <= 2000 {

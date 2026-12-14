@@ -20,6 +20,8 @@ final class HotKeyManager {
     /// Called on an Escape key-down that isn't a configured shortcut. Returns true when it
     /// canceled something, in which case Escape is swallowed so the focused app never sees it.
     private let onEscape: () -> Bool
+    // Invalidate an inferred paste position without retaining any keystrokes.
+    private(set) var externalKeyCount: UInt64 = 0
     private var isEnabled = true
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -222,6 +224,10 @@ final class HotKeyManager {
                 swallowedKeyCode = keyCode
                 pressShortcut(shortcut, timestamp: event.timestamp)
                 return nil
+            }
+
+            if event.getIntegerValueField(.eventSourceUnixProcessID) != Int64(getpid()) {
+                externalKeyCount &+= 1
             }
 
             // Escape cancels dictation. It lives in this tap (rather than a separate one) so it

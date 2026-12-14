@@ -10,8 +10,7 @@ import Foundation
 ///   think we should" + "Ship it Friday" becomes "I think we should ship it Friday"). At a sentence
 ///   start it's capitalized.
 ///
-/// Uses the text `FocusedText` read when recording started, which never leaves the Mac. Without it
-/// (an app that doesn't expose its text, or a password field), the dictation is pasted as is.
+/// Uses cursor context locally. Without it, the dictation is pasted as is.
 public enum ContextAwarePaste {
     /// `lowercasingFirstWord` lowercases the first word unless it looks like a name (the app passes
     /// `NameAwareCase.lowercasingFirstWord`, which needs AppKit's spell checker).
@@ -40,5 +39,29 @@ public enum ContextAwarePaste {
             result = " " + result
         }
         return result
+    }
+}
+
+/// Local fallback for consecutive dictations in an editor without readable cursor text.
+/// Only the final character matters for spacing and capitalization.
+public struct PasteContinuation {
+    private let last: Character
+    private let processID: Int32
+    private let keyCount: UInt64
+    private let clickCount: UInt32
+    private let timestamp: TimeInterval
+
+    public init(last: Character, processID: Int32, keyCount: UInt64, clickCount: UInt32, now: TimeInterval) {
+        self.last = last
+        self.processID = processID
+        self.keyCount = keyCount
+        self.clickCount = clickCount
+        self.timestamp = now
+    }
+
+    public func context(processID: Int32, keyCount: UInt64, clickCount: UInt32, now: TimeInterval) -> String? {
+        guard processID == self.processID, keyCount == self.keyCount, clickCount == self.clickCount,
+              (0...30).contains(now - timestamp) else { return nil }
+        return String(last)
     }
 }

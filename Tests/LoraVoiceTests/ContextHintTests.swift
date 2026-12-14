@@ -93,8 +93,40 @@ final class ContextAwarePasteTests: XCTestCase {
         XCTAssertEqual(adjust("sounds good", "Next line\r\n"), "Sounds good")
     }
 
+    func testRexPromptSpacingAndCase() {
+        func paste(_ prefix: String) -> String {
+            adjust("Awesome", TerminalPrompt.rexInput(beforeCursor: prefix))
+        }
+        XCTAssertEqual(paste("Old output\n› "), "Awesome")
+        XCTAssertEqual(paste("› This is"), " awesome")
+        XCTAssertEqual(paste("› This is "), "awesome")
+        XCTAssertEqual(paste("› Done."), " Awesome")
+        XCTAssertEqual(paste("› Done. "), "Awesome")
+        XCTAssertEqual(paste("› First line\n  still typing"), " awesome")
+        XCTAssertEqual(TerminalPrompt.rexInput(fromScreen: "› Ask Codex to do anything\n\n  status"), "")
+        XCTAssertEqual(TerminalPrompt.rexInput(fromScreen: "› This is \n\n  status"), "This is ")
+        XCTAssertNil(TerminalPrompt.rexInput(fromScreen: "old output\n  status"))
+    }
+
+    func testConsecutiveEditorDictations() {
+        var previous: PasteContinuation?
+        var output = ""
+        for phrase in ["Do you think you can help me?", "On this one?", "Perfect. Thank you.", "I'm already here.", "Do you think it's great?"] {
+            let before = previous?.context(processID: 1, keyCount: 2, clickCount: 3, now: 5)
+            let pasted = adjust(BasicTranscriptProcessor.clean(phrase), before)
+            output += pasted
+            previous = PasteContinuation(last: pasted.last!, processID: 1, keyCount: 2, clickCount: 3, now: 0)
+        }
+        XCTAssertEqual(output, "Do you think you can help me? On this one? Perfect. Thank you. I'm already here do you think it's great?")
+        XCTAssertNil(previous?.context(processID: 2, keyCount: 2, clickCount: 3, now: 5))
+        XCTAssertNil(previous?.context(processID: 1, keyCount: 3, clickCount: 3, now: 5))
+        XCTAssertNil(previous?.context(processID: 1, keyCount: 2, clickCount: 4, now: 5))
+        XCTAssertNil(previous?.context(processID: 1, keyCount: 2, clickCount: 3, now: 31))
+    }
+
     func testUnreadableFieldPastesAsIs() {
         XCTAssertEqual(adjust("Ship it", nil), "Ship it")
+        XCTAssertEqual(adjust("Awesome. Thank you so much.", nil), "Awesome. Thank you so much.")
     }
 }
 

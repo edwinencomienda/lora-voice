@@ -57,6 +57,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var recordingProcessingTask: Task<Void, Never>?
     private var isCapturingShortcut = false
     private let clipboardPaster = ClipboardPaster()
+    private var editorContinuation: PasteContinuation?
+
+    private var clickCount: UInt32 {
+        CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
+            &+ CGEventSource.counterForEventType(.combinedSessionState, eventType: .rightMouseDown)
+            &+ CGEventSource.counterForEventType(.combinedSessionState, eventType: .otherMouseDown)
+    }
+
+    private var continuationEditor: pid_t? {
+        guard appSettings.contextAwarePaste,
+              let app = NSWorkspace.shared.frontmostApplication,
+              app.bundleIdentifier == "com.sublimetext.4" else { return nil }
+        return app.processIdentifier
+    }
     /// The text before the cursor, read off the main thread when recording starts (`FocusedText`).
     private var focusCapture: Task<FocusedText.Snapshot, Never>?
     /// `focusCapture`'s result once it's in, so the paste never has to wait on it.
@@ -745,9 +759,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 var nearby = focusSnapshot
                 if nearby == nil, appSettings.contextAwarePaste { nearby = await focusCapture?.value }
                 try ensureProcessingOperationActive(operationID)
+                let editor = continuationEditor
+                let keys = hotKeyManager?.externalKeyCount
                 if appSettings.contextAwarePaste, let snapshot = nearby, !snapshot.isSecure {
                     let vocabulary = appSettings.activeVocabulary
-                    pastedText = ContextAwarePaste.adjust(finalTranscript, before: snapshot.textBeforeCursor) {
+                    var before = snapshot.localPrompt ?? snapshot.textBeforeCursor
+                    if before?.isEmpty != false, let editor, let keys {
+                        before = editorContinuation?.context(processID: editor, keyCount: keys,
+                            clickCount: clickCount, now: ProcessInfo.processInfo.systemUptime)
+                    }
+                    pastedText = ContextAwarePaste.adjust(finalTranscript, before: before) {
                         NameAwareCase.lowercasingFirstWord($0, vocabulary: vocabulary)
                     }
                     typeLeadingSpace = snapshot.isBrowserAddressBar
@@ -755,7 +776,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 DispatchQueue.main.async { [indicator] in
                     indicator.hide()
                 }
-                let pasteDuration = pasteTranscript(pastedText, typeLeadingSpace: typeLeadingSpace) ?? 0
+                // Keep the pasted casing for history and replay, but omit the separator
+                // inserted for the original cursor position.
+                let historyText = pastedText.trimmingCharacters(in: .whitespaces)
+                let pasteResult = pasteTranscript(pastedText, typeLeadingSpace: typeLeadingSpace)
+                let pasteDuration = pasteResult ?? 0
+                editorContinuation = nil
+                if pasteResult != nil, nearby?.isSecure == false, let editor, let keys, let last = pastedText.last {
+                    editorContinuation = PasteContinuation(last: last, processID: editor, keyCount: keys,
+                        clickCount: clickCount, now: ProcessInfo.processInfo.systemUptime)
+                }
                 let clipboardSnapshotHit = clipboardPaster.lastPasteUsedPreparedSnapshot
                 let totalToPasteDuration = Date().timeIntervalSince(stopRequestedAt)
                 finishProcessingOperation(operationID)
@@ -766,7 +796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 // Remembered (in memory only) as a hint for the next dictations, never from a
                 // password field.
                 if appSettings.useNearbyText, nearby?.isSecure != true {
-                    recentDictations.add(pastedText.trimmingCharacters(in: .whitespaces))
+                    recentDictations.add(historyText)
                 }
                 // The stop cue signals "your text has been pasted", so it's gated on
                 // transcription completing. The volume restore is CoreAudio-fast now, so
@@ -801,7 +831,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 appSettings.recordCompletedDictation(
                     audioDuration: audioDuration,
                     item: TranscriptHistoryItem(
-                        transcript: finalTranscript,
+                        transcript: historyText,
                         // AssemblyAI's output, so history shows what came back from the provider
                         // vs the final text after vocabulary, replacements, and local cleanup.
                         rawTranscript: resolvedModelTranscript,

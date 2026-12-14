@@ -24,7 +24,7 @@
 
 Press a shortcut in any app, speak, and press it again. Lora Voice streams your voice to
 AssemblyAI while you talk and pastes clean, punctuated text where your cursor is. AssemblyAI
-removes filler words and fixes self-corrections ("Tuesday, no wait, Wednesday") on its side,
+is asked to keep conversational openers, remove hesitation sounds, and resolve self-corrections ("Tuesday, no wait, Wednesday") on its side,
 so there's no second AI pass and no extra API key.
 
 Lora Voice is free and open source. You bring your own AssemblyAI key and pay AssemblyAI
@@ -190,7 +190,14 @@ It also tidies whitespace and drops the final period on casual replies only for 
 sentence on one line with at most 12 words. Context-aware paste adjusts spacing and
 capitalization to fit the text before the cursor.
 It capitalizes the first word after sentence-ending punctuation or a line break, even when
-an email editor inserts nonbreaking spaces or invisible markers. It restores your clipboard afterwards.
+an email editor inserts nonbreaking spaces or invisible markers. In Rex, Lora Voice uses the current
+line before the cursor locally for spacing and capitalization. If the cursor is unavailable,
+it looks for a visible prompt near the bottom and assumes the cursor is at its end.
+Rex screen text is excluded from transcription hints.
+When Sublime Text 4 provides no cursor text, Lora Voice can use the previous paste’s
+last character locally for up to 30 seconds. Typing or clicking invalidates that fallback.
+History and Paste Last retain the pasted capitalization without any added leading space.
+Lora Voice restores your clipboard afterwards.
 
 Learned words are names and terms (mixed case like "FAXedge", or capitalized mid-sentence and
 unknown to the spell checker) that appear in at least two dictations. They only help recognition;

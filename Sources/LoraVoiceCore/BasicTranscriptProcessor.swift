@@ -2,7 +2,7 @@ import Foundation
 
 public struct BasicTranscriptProcessor {
     private static let multiDotRegex = try! NSRegularExpression(pattern: #"\.{2,}"#)
-    private static let fillerRegex = try! NSRegularExpression(pattern: #"(?i)\b(um+|uh+|ah+|er+|hmm+)\b[, ]*"#)
+    private static let fillerRegex = try! NSRegularExpression(pattern: #"(?i)\b(um+|uh+|er+)\b[, ]*"#)
     private static let horizontalSpaceRegex = try! NSRegularExpression(pattern: #"[\t ]+"#)
     private static let spaceBeforePunctuationRegex = try! NSRegularExpression(pattern: #"[\t ]+([,.;:!?])"#)
 
