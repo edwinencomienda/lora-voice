@@ -167,9 +167,12 @@ Settings save as you change them. Open them from the menu bar icon → **Setting
   connected, so unplugging a desk mic falls back to the next one automatically. Only physical
   inputs are listed; virtual and aggregate devices are hidden.
 - **Keep microphone warm** keeps the input open for a while after a recording, so the next one
-  starts instantly and includes the second of audio before you pressed the shortcut.
+  starts capturing before the indicator appears and includes the last 300 ms of audio from before the shortcut.
 - **Recording tail** (Advanced) keeps capturing for a few milliseconds after you stop, so your
-  last syllable isn't clipped. The default is 25 ms.
+  last syllable isn't clipped. The default is 25 ms, measured from the stop request. When auto gain
+  detects a pause after speech, that default drops to 20 ms after 60 ms of silence, 10 ms
+  after 80 ms, and zero after 100 ms. Custom tails above 25 ms keep their extra padding
+  until the 100 ms cutoff.
 
 ## How it works
 

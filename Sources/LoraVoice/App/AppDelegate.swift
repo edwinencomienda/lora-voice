@@ -358,33 +358,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         isStartingRecording = true
         let startedAt = DispatchTime.now().uptimeNanoseconds
-        showRecordingUIImmediately()
-        liveStartGeneration += 1
-        startFocusCapture()
-        let runID = recordingStatus.recordingRunID
+        let inputDeviceUID = microphoneStore.resolvedDeviceUID()
+        // A warm queue is already running. Claim its pre-roll before AppKit draws the
+        // indicator. Keep potentially blocking device starts behind the first UI update.
+        if recorder.isWarm(for: inputDeviceUID) {
+            beginRecordingCapture(startedAt: startedAt, inputDeviceUID: inputDeviceUID, showAfterStart: true)
+            if recordingStatus.phase == .recording { updateRecordingTargetApp() }
+            return
+        }
 
-        // Give AppKit a single run-loop turn to present the indicator, then start capture
-        // FIRST and fill in target-app metadata afterward so icon/app lookups never delay the mic.
+        prepareRecordingUIAndContext()
+        let runID = recordingStatus.recordingRunID
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isStartingRecording, self.recordingStatus.recordingRunID == runID else { return }
-            self.beginRecordingCapture(startedAt: startedAt)
+            self.beginRecordingCapture(startedAt: startedAt, inputDeviceUID: self.microphoneStore.resolvedDeviceUID())
             if self.recordingStatus.recordingRunID == runID, self.recordingStatus.phase == .recording {
                 self.updateRecordingTargetApp()
             }
         }
     }
 
-    private func beginRecordingCapture(startedAt: UInt64) {
-        let inputDeviceUID = microphoneStore.resolvedDeviceUID()
-        recordingStatus.microphoneName = microphoneStore.resolvedDeviceName()
+    private func beginRecordingCapture(startedAt: UInt64, inputDeviceUID: String?, showAfterStart: Bool = false) {
         lastMicStartMs = nil
         lastMicStartPath = nil
         lastLiveStartMs = nil
         let startedImmediately: Bool
         do {
             startedImmediately = try recorder.startIfAuthorized(inputDeviceUID: inputDeviceUID)
+            let elapsed = Double(DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000
+            if showAfterStart { prepareRecordingUIAndContext() }
             if startedImmediately {
-                let elapsed = Double(DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000
                 lastMicStartMs = (elapsed * 10).rounded() / 10
                 lastMicStartPath = recorder.lastStartPath
                 print("[Lora Voice] Microphone capture started in \(Int(elapsed))ms after recording request")
@@ -392,9 +395,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
         } catch {
             isStartingRecording = false
-            handleRecordingStartFailure(error, hideIndicator: true)
+            handleRecordingStartFailure(error, hideIndicator: !showAfterStart)
             return
         }
+
+        recordingStatus.microphoneName = microphoneStore.cachedDeviceName(forUID: inputDeviceUID)
 
         // Start reading the current system volume now, concurrently with the cue.
         outputVolume.prepareDuck()
@@ -436,7 +441,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
-    private func showRecordingUIImmediately() {
+    private func prepareRecordingUIAndContext() {
         recordingStatus.modelName = Self.transcriptionModelName
         recordingStatus.microphoneName = ""
         recordingStatus.targetAppName = ""
@@ -447,6 +452,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         indicator.show()
         updateMenuBarIcon(isRecording: true)
         armEscapeHotKey()
+        liveStartGeneration += 1
+        startFocusCapture()
     }
 
     /// Grabs Escape for the length of the dictation. A dictation can end down many paths
@@ -601,6 +608,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // latency — including the recording tail and the recorder teardown that happen
         // before transcription even starts, not just the transcribe→paste window.
         let stopRequestedAt = Date()
+        let tailStart = ContinuousClock.now
         let micStartMs = lastMicStartMs
         let micStartPath = lastMicStartPath
         let liveStartMs = lastLiveStartMs
@@ -618,18 +626,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 defer { finishProcessingOperation(operationID) }
 
                 let tailSettingMs = appSettings.recordingTailMilliseconds
-                let tailStart = Date()
-                // Let the audio queue keep running briefly after stop is requested so we catch
-                // any final syllable spoken during hotkey release — unless the user already
-                // paused speaking for >= 100 ms before pressing stop, in which case we flush
-                // immediately and save ~25 ms on every stop.
-                let trailingSilenceMs = recorder.trailingSilenceMilliseconds
-                let shouldWaitForTail = tailSettingMs > 0 && (trailingSilenceMs == nil || trailingSilenceMs! < 100)
-                if shouldWaitForTail {
-                    let nanoseconds = UInt64(tailSettingMs) * 1_000_000
-                    try await Task.sleep(nanoseconds: nanoseconds)
+                let waitMs = RecordingTail.waitMilliseconds(
+                    setting: tailSettingMs, trailingSilence: recorder.trailingSilenceMilliseconds
+                )
+                if waitMs > 0 {
+                    try await Task.sleep(until: tailStart + .milliseconds(waitMs), tolerance: .zero, clock: .continuous)
                 }
-                let tailActualMs = Self.roundTenths(Date().timeIntervalSince(tailStart) * 1000)
+                let tailActualMs = Self.roundTenths(Date().timeIntervalSince(stopRequestedAt) * 1000)
                 try ensureProcessingOperationActive(operationID)
 
                 let transcriptionStart = Date()

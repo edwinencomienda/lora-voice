@@ -343,6 +343,7 @@ final class AppSettings: ObservableObject {
         set {
             let limitedItems = TranscriptHistoryRetention.retainNewest(newValue)
             cachedTranscriptHistory = limitedItems
+            learnedTermAnalysis = LearnedTerms.Cache() // Discard deleted history immediately.
             learnedTermsCache = nil
             objectWillChange.send()
             persistTranscriptHistory(limitedItems)
@@ -667,6 +668,7 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    private var learnedTermAnalysis = LearnedTerms.Cache()
     private var learnedTermsCache: [String]?
 
     /// Uncommon words from history (see `LearnedTerms`), worked out on first use after a change.
@@ -674,7 +676,7 @@ final class AppSettings: ObservableObject {
     @MainActor
     var learnedTerms: [String] {
         if let learnedTermsCache { return learnedTermsCache }
-        let terms = LearnedTerms.extract(
+        let terms = learnedTermAnalysis.extract(
             from: transcriptHistory.map(\.transcript),
             excluding: vocabulary + removedLearnedTerms,
             isKnownWord: NameAwareCase.isKnownWord

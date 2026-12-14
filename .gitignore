@@ -3,6 +3,7 @@
 *.xcodeproj
 .DS_Store
 .env
+.env.local
 .env.prod
 *.dmg
 build/

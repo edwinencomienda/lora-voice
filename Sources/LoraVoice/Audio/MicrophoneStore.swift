@@ -146,18 +146,6 @@ final class MicrophoneStore {
         return snapshot.defaultInputDevice?.name ?? "system default"
     }
 
-    func resolvedDeviceName() -> String {
-        let snapshot = currentSnapshot()
-        if useSystemDefault {
-            return snapshot.defaultInputDevice?.name ?? "System Default"
-        }
-
-        guard let uid = resolvedDeviceUID(connectedDevices: snapshot.inputDevices) else {
-            return snapshot.defaultInputDevice?.name ?? "System Default"
-        }
-        return snapshot.inputDevices.first(where: { $0.uid == uid })?.name ?? "Selected Microphone"
-    }
-
     // MARK: - Known-device sync
 
     /// Adds any newly-seen connected devices to the end of the priority list and refreshes

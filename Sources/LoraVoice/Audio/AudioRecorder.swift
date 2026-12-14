@@ -32,6 +32,12 @@ final class AudioRecorder {
     private var preparedQueue: PreparedQueue?
     private var prepareGeneration = 0
     private var warmQueue: WarmQueue?
+
+    func isWarm(for uid: String?) -> Bool {
+        guard let warmQueue else { return false }
+        return warmQueue.inputDeviceUID == uid
+    }
+
     private var promotingWarmQueue: AudioQueueRef?
     private var warmExpiryWorkItem: DispatchWorkItem?
     private var activeInputDeviceUID: String?
@@ -808,10 +814,14 @@ final class AudioRecorder {
         )
     }
 
-    private static func timestamp() -> String {
+    private static let timestampFormatter: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withDashSeparatorInDate, .withColonSeparatorInTime]
-        return formatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        return formatter
+    }()
+
+    private static func timestamp() -> String {
+        timestampFormatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
     }
 }
 

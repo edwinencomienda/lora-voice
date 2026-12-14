@@ -142,6 +142,21 @@ final class TerminalPromptTests: XCTestCase {
 final class LearnedTermsTests: XCTestCase {
     private let known: (String) -> Bool = { ["the", "we", "use", "for", "call", "today", "and"].contains($0) }
 
+    func testCacheReusesUnchangedHistoryAndDropsRemovedEntries() {
+        var cache = LearnedTerms.Cache()
+        var checks = 0
+        func known(_ word: String) -> Bool { checks += 1; return false }
+        let entry = "Use Connectware twice Connectware"
+        XCTAssertEqual(cache.extract(from: [entry], excluding: [], isKnownWord: known), [])
+        XCTAssertEqual(cache.extract(from: ["connectware", entry], excluding: [], isKnownWord: known), ["Connectware"])
+        XCTAssertEqual(cache.extract(from: [entry, entry], excluding: ["CONNECTWARE"], isKnownWord: known), [])
+        XCTAssertEqual(cache.extract(from: [entry, entry], excluding: [], isKnownWord: known), ["Connectware"])
+        XCTAssertEqual(checks, 1)
+        XCTAssertEqual(cache.extract(from: ["connectware"], excluding: [], isKnownWord: known), [])
+        XCTAssertEqual(cache.extract(from: [entry], excluding: [], isKnownWord: known), [])
+        XCTAssertEqual(checks, 2)
+    }
+
     func testLearnsNamesSeenInTwoDictations() {
         let texts = ["We use FAXedge for fax", "Call FAXedge today", "Only once: ConnectAI"]
         XCTAssertEqual(LearnedTerms.extract(from: texts, excluding: [], isKnownWord: known), ["FAXedge"])

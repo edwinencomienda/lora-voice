@@ -1,3 +1,4 @@
+import LoraVoiceCore
 @preconcurrency import AVFoundation
 import Foundation
 
@@ -64,20 +65,7 @@ enum WAVEncoder {
     /// 16-bit little-endian PCM from normalized Float samples — the format streamed to
     /// AssemblyAI Dictation while recording.
     static func pcm16LE(_ samples: [Float]) -> Data {
-        let count = samples.count
-        guard count > 0 else { return Data() }
-        var data = Data(count: count * MemoryLayout<Int16>.size)
-        data.withUnsafeMutableBytes { rawOut in
-            guard let out = rawOut.bindMemory(to: Int16.self).baseAddress else { return }
-            samples.withUnsafeBufferPointer { input in
-                guard let src = input.baseAddress else { return }
-                for index in 0..<count {
-                    let clamped = max(-1.0 as Float, min(1.0 as Float, src[index]))
-                    out[index] = Int16((clamped * 32767.0).rounded()).littleEndian
-                }
-            }
-        }
-        return data
+        samples.withUnsafeBytes(PCM16.encode)
     }
 
     static func encode(samples: [Float], sampleRate: Double) -> Data {
@@ -95,20 +83,7 @@ enum WAVEncoder {
     }
 
     static func encodePCM16(pcmFloat32: Data, sampleRate: Double) -> Data {
-        let count = pcmFloat32.count / MemoryLayout<Float>.size
-        var pcm = Data(count: count * MemoryLayout<Int16>.size)
-        if count > 0 {
-            pcm.withUnsafeMutableBytes { rawOut in
-                guard let out = rawOut.bindMemory(to: Int16.self).baseAddress else { return }
-                pcmFloat32.withUnsafeBytes { rawIn in
-                    guard let src = rawIn.bindMemory(to: Float.self).baseAddress else { return }
-                    for index in 0..<count {
-                        let clamped = max(-1.0 as Float, min(1.0 as Float, src[index]))
-                        out[index] = Int16((clamped * 32767.0).rounded()).littleEndian
-                    }
-                }
-            }
-        }
+        let pcm = pcmFloat32.withUnsafeBytes(PCM16.encode)
         return wav(pcm: pcm, sampleRate: sampleRate, audioFormat: 1, bitsPerSample: 16)
     }
 

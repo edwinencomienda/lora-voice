@@ -24,24 +24,65 @@ public enum LearnedTerms {
     /// Learned terms, most frequent first (ties: most recent first). `texts` is newest first, as
     /// History stores it. `excluding` is matched case-insensitively (vocabulary and removed words).
     public static func extract(from texts: [String], excluding: [String], isKnownWord: (String) -> Bool) -> [String] {
+        var cache = Cache()
+        return cache.extract(from: texts, excluding: excluding, isKnownWord: isKnownWord)
+    }
+
+    private struct Analysis {
+        var mentions = Set<String>()
+        var candidates: [String] = []
+    }
+
+    /// Reuse analysis across history updates while the spell checker is unchanged.
+    /// Only retain the current snapshot. Identical recordings still count separately.
+    public struct Cache {
+        // Match exact bytes because regex token boundaries can differ for canonically
+        // equivalent Unicode strings.
+        private var entries: [Data: Analysis] = [:]
+
+        public init() {}
+
+        public mutating func extract(from texts: [String], excluding: [String], isKnownWord: (String) -> Bool) -> [String] {
+            var next: [Data: Analysis] = [:]
+            var knownCache: [String: Bool] = [:]
+            func known(_ word: String) -> Bool {
+                if let cached = knownCache[word] { return cached }
+                let result = isKnownWord(word)
+                knownCache[word] = result
+                return result
+            }
+
+            let analyses = texts.map { text -> Analysis in
+                let key = Data(text.utf8)
+                if let existing = next[key] { return existing }
+                if let cached = entries[key] {
+                    next[key] = cached
+                    return cached
+                }
+                var analysis = Analysis()
+                for (word, start) in words(in: text) {
+                    analysis.mentions.insert(word.lowercased())
+                    if isCandidate(word, atSentenceStart: start, known: known) {
+                        analysis.candidates.append(word)
+                    }
+                }
+                next[key] = analysis
+                return analysis
+            }
+            entries = next
+            return rank(analyses, excluding: excluding)
+        }
+    }
+
+    private static func rank(_ analyses: [Analysis], excluding: [String]) -> [String] {
         let excluded = Set(excluding.map { $0.lowercased() })
         // Per lowercased term: how many dictations, the newest one it appeared in, spellings seen.
         var dictations: [String: Int] = [:]
         var newest: [String: Int] = [:]
         var spellings: [String: [String: Int]] = [:]
-        var knownCache: [String: Bool] = [:]
-        func known(_ word: String) -> Bool {
-            if let cached = knownCache[word] { return cached }
-            let result = isKnownWord(word)
-            knownCache[word] = result
-            return result
-        }
-
-        // Pass 1: words that look like a name or term somewhere (mixed case, or capitalized
-        // mid-sentence and unknown), with the spellings seen there.
-        let tokenized = texts.map(words(in:))
-        for text in tokenized {
-            for (word, atSentenceStart) in text where isCandidate(word, atSentenceStart: atSentenceStart, known: known) {
+        // Apply exclusions on every ranking so vocabulary edits take effect immediately.
+        for analysis in analyses {
+            for word in analysis.candidates {
                 let key = word.lowercased()
                 guard !excluded.contains(key) else { continue }
                 spellings[key, default: [:]][word, default: 0] += 1
@@ -49,11 +90,8 @@ public enum LearnedTerms {
         }
         // Pass 2: once a word is known to be a name, every mention counts toward how many
         // dictations it's in, including ones at a sentence start.
-        for (index, text) in tokenized.enumerated() {
-            var seenHere = Set<String>()
-            for (word, _) in text {
-                let key = word.lowercased()
-                guard spellings[key] != nil, seenHere.insert(key).inserted else { continue }
+        for (index, analysis) in analyses.enumerated() {
+            for key in analysis.mentions where spellings[key] != nil {
                 dictations[key, default: 0] += 1
                 if newest[key] == nil { newest[key] = index }
             }
