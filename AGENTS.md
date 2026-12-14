@@ -33,6 +33,12 @@ not mean its transcript was deleted. For AssemblyAI Dictation, `rawTranscript` i
 provider's returned output, which may already be rewritten; it is not necessarily verbatim
 speech. Distinguish provider output from the final pasted text when diagnosing changes.
 
+## AssemblyAI rewrite mode (Must do)
+
+**Always use `rewrite_mode: "fast"`. Never use `"smart"`, even as a fallback or
+an optional setting.** Smart mode is slower. Keep both live and finished-recording
+requests on fast mode when changing formatting instructions or request configuration.
+
 ## Scope
 
 Lora Voice is open source and uses one engine: the AssemblyAI Dictation API

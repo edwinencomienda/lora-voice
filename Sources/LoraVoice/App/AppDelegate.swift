@@ -714,11 +714,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 let localTextMs = Self.roundTenths(Date().timeIntervalSince(localTextStart) * 1000)
                 let transcriptionDuration = Date().timeIntervalSince(transcriptionStart)
 
-                // AssemblyAI Dictation already returns cleaned-up text. This local pass only tidies
-                // whitespace and stray filler sounds, and drops a final trailing period.
-                let basicTranscript = BasicTranscriptProcessor.clean(transcript)
-                let postProcessingStatus: PostProcessingStatus = (basicTranscript == transcript) ? .notRun : .basicCleaned
-                let finalTranscript = BasicTranscriptProcessor.removeTrailingPeriod(basicTranscript)
+                // Preserve AssemblyAI's structure and apply local cleanup once.
+                let finalTranscript = BasicTranscriptProcessor.clean(transcript)
+                let postProcessingStatus: PostProcessingStatus = (finalTranscript == transcript) ? .notRun : .basicCleaned
                 try ensureProcessingOperationActive(operationID)
 
                 if transcript.isEmpty {

@@ -181,10 +181,16 @@ Shortcut → indicator + mic capture → audio streamed to AssemblyAI while you 
 Lora Voice sends each recording to AssemblyAI's live dictation endpoint as one streamed
 upload. The request includes your vocabulary and learned words (`keyterms_prompt`), a hint
 (`stt_prompt`) made of your topic plus, when enabled, up to 1,000 characters before your cursor
-and your last few dictations, and a short formatting instruction (`llm_instruction`, in
-`rewrite_mode: fast`). Locally, Lora Voice tidies whitespace, drops a trailing period, and (with
-context-aware paste) adds a leading space or lowercases the first word to fit the text before
-the cursor. It restores your clipboard afterwards.
+and your last few dictations, and a formatting instruction (`llm_instruction`). Both live
+and finished recordings use `rewrite_mode: fast`. The instruction keeps short replies casual,
+separates longer messages into paragraphs, and formats enumerations and independent tasks
+as lists. If a one-line email has a named greeting and a signed closing with a different
+first name, Lora Voice separates the greeting, body, closing, and signature locally.
+It also tidies whitespace and drops the final period on casual replies only for a single
+sentence on one line with at most 12 words. Context-aware paste adjusts spacing and
+capitalization to fit the text before the cursor.
+It capitalizes the first word after sentence-ending punctuation or a line break, even when
+an email editor inserts nonbreaking spaces or invisible markers. It restores your clipboard afterwards.
 
 Learned words are names and terms (mixed case like "FAXedge", or capitalized mid-sentence and
 unknown to the spell checker) that appear in at least two dictations. They only help recognition;

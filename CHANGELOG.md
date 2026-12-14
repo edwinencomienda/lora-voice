@@ -15,7 +15,13 @@ for how releases are made.
 
 ### Changed
 
+- Dictation now asks AssemblyAI to organize longer messages into paragraphs and lists while keeping short replies casual. Longer and multiline messages keep their final period.
 - Redesigned the website with a transparent logo, an illustration of a typist switching to voice, and interactive examples for Mail, Messages, and Notes.
+
+### Fixed
+
+- One-line emails with a named greeting and a distinct signed closing now get line breaks around the body and before the signature.
+- Dictation now starts with a capital letter after a period followed by nonbreaking spaces or invisible markers in email editors.
 
 ## [0.3.0] - 2026-12-11
 

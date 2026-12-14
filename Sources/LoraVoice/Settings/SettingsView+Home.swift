@@ -270,7 +270,7 @@ extension SettingsView {
     }
 
     /// Show AssemblyAI's output only when the pasted text meaningfully differs from it
-    /// (ignoring the trailing period Lora Voice always drops).
+    /// (ignoring a trailing period removed from a short reply).
     private func showsOriginal(_ item: TranscriptHistoryItem) -> Bool {
         guard !item.rawTranscript.isEmpty else { return false }
         func normalized(_ text: String) -> String {

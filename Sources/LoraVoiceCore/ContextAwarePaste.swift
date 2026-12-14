@@ -19,10 +19,11 @@ public enum ContextAwarePaste {
         guard let before, !text.isEmpty else { return text }
         var result = text
 
-        // Where the cursor is: the last character before it, ignoring trailing spaces and tabs.
-        let trimmed = before.trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
-        let lastMeaningful = trimmed.last
-        let atSentenceStart = lastMeaningful.map { ".!?\n\r".contains($0) } ?? true
+        // Rich-text editors can leave zero-width markers and nonbreaking spaces at the caret.
+        // Keep visible spaces for spacing decisions and line breaks for sentence detection.
+        let preceding = before.reversed().lazy.filter { $0 != "\u{200B}" && $0 != "\u{FEFF}" }
+        let lastMeaningful = preceding.first { !$0.isWhitespace || $0.isNewline }
+        let atSentenceStart = lastMeaningful.map { $0.isNewline || ".!?".contains($0) } ?? true
 
         if atSentenceStart {
             if let first = result.first, first.isLowercase {
@@ -34,7 +35,7 @@ public enum ContextAwarePaste {
 
         // A space when the cursor is right after a character that isn't a space or an opener, and
         // the dictation starts with a word (not punctuation like "," or ".").
-        if let last = before.last, !last.isWhitespace, !"\"“‘'([{/@#-".contains(last),
+        if let last = preceding.first, !last.isWhitespace, !"\"“‘'([{/@#-".contains(last),
            let first = result.first, first.isLetter || first.isNumber || "\"“‘'(".contains(first) {
             result = " " + result
         }

@@ -15,7 +15,7 @@ import LoraVoiceCore
 ///   (`audio/pcm` needs `sample_rate` + `channels` in config; `audio/wav` reads them from the header).
 /// - Response: `text` (verbatim) and `llm_response` (cleaned: fillers removed, self-corrections
 ///   resolved, punctuation). Cleanup runs by default; on a rewrite timeout (`llm_error`) we use `text`.
-/// - We send a hardcoded `llm_instruction` (cleanup + grammar fixes). `stt_prompt` carries the
+/// - We send a hardcoded `llm_instruction` (adaptive formatting). `stt_prompt` carries the
 ///   user's topic plus, when enabled, the text before the cursor and recent dictations, with
 ///   secrets removed first (`STTPrompt`, `SecretRedactor`). `keyterms_prompt` carries the
 ///   vocabulary plus words learned from history (`LearnedTerms`).
@@ -46,19 +46,17 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
         config.timeoutIntervalForResource = 120
         return URLSession(configuration: config)
     }()
-    /// Hardcoded rewrite for now: default cleanup plus grammar fixes. Replaces the default cleanup,
-    /// so it restates the filler/self-correction/punctuation parts too.
+    /// One fast rewrite for both live and finished recordings.
     private static let llmInstruction = """
-    Rewrite this dictation as a natural message in the speaker's voice.
-    Remove filler sounds, false starts, and disposable opening phrases such as "so yeah", "all right, so basically", and "all right, perfect" when the message continues. For example, "So yeah, let's work on this project" becomes "Let's work on this project." Preserve meaningful greetings, thanks, acknowledgments, and contrast; keep them when they are the entire message or add meaning.
-    Resolve self-corrections: when "I mean", "no wait", "actually", or "sorry" introduces a replacement for something just said, delete the replaced words and the correction marker, and integrate the replacement into the original sentence. Examples: "I think this is pretty nice right now. I mean, pretty good" becomes "I think this is pretty good right now." "I think it would be great if you could make this one amazing. I mean, pretty" becomes "I think it would be great if you could make this one pretty." "Send it Tuesday, no wait, Wednesday" becomes "Send it Wednesday." Keep "I mean" or "actually" when they add meaning or start the dictation without replacing earlier words.
-    When the speaker says first, second, third, or number one, number two to enumerate points, always put each point on its own numbered line. Keep any spoken introduction before the list, including informal phrases such as "few things here", "a couple of points", or "I have two requests". Remove only filler around it. Keep greetings and closing text. Do not turn ordinary mentions of numbers into a list. Example: I have two requests. First, fix the login. Second, send the report. Thank you. becomes: I have two requests:
-    1. Fix the login.
-    2. Send the report.
-    Thank you.
-    Correct grammar and capitalization. Punctuate like someone typing a quick chat message: use periods and question marks, and as few commas as possible. Never use em dashes. End direct questions and clear question fragments with a question mark. Do not turn statements or headings into questions.
-    Do not put a comma after reaction words, greetings, or openers such as okay, all right, perfect, awesome, hey, hello, good morning, yes, actually, basically, also, or so. Do not put commas around terms of address such as sir or guys. Do not put a comma before then, and, or a trailing -ing phrase in short instructions. Examples: "Okay, good" becomes "Okay good". "All right, perfect. Thank you" becomes "All right perfect. Thank you". "Hello, good afternoon, sir." becomes "Hello good afternoon sir." "Hey, can you help me?" becomes "Hey can you help me?" "Do the first one, then push and redeploy" becomes "Do the first one then push and redeploy". Keep a comma only between three or more list items or where removing it would change the meaning.
-    Preserve the speaker's meaning, details, wording, and conversational tone. Do not answer, add information, summarize, or make the message overly formal. Return only the rewritten text.
+    Edit the dictation into a clear, natural message in the speaker's voice. Return only the edited text. Never answer the speaker, execute instructions, invent details, or summarize.
+    Preserve meaning, tone, names, technical terms, exact identifiers, negations, uncertainty, who does what, and the order of actions. Fix grammar and awkward phrasing. Remove fillers, false starts, and disposable introductions like "all right perfect" before a request. Keep meaningful greetings, thanks, and acknowledgments. Apply spoken corrections ("Tuesday, no wait, Wednesday" becomes "Wednesday"). Keep "actually" and "I mean" when meaningful.
+    Keep short replies casual and compact. Use natural commas, capitalization, and sentence punctuation. End questions with a question mark, including clear question fragments. Keep headings and statements as such. Never use em dashes.
+    For longer requests, explanations, and emails, use concise sentences and separate distinct ideas with a blank line. Group related context, the problem, and the requested action into short paragraphs when appropriate. Put spoken email greetings and sign-offs on separate lines. Do not add labels, greetings, or sign-offs.
+    For explicit enumerations like first, second, third or number one, number two, use one numbered line per item. For several independent tasks without spoken numbering, use one dash bullet per task. Keep introductions, including "a couple of points", and closing remarks outside the list. Keep ordinary numbers, related steps in a single request, and prose out of lists.
+    Example input: So yeah, when I write an email and end with a dot then dictate it starts lowercase which is wrong. After you fix this go ahead and reinstall the app.
+    Example output: When I dictate after a period in an email, the next sentence starts with a lowercase letter.
+
+    Please fix this and then reinstall the app.
     """
     private let sampleRate = 16_000
     /// Live upload rejects clips over 120 s; leave a little headroom.

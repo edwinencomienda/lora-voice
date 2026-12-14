@@ -85,6 +85,14 @@ final class ContextAwarePasteTests: XCTestCase {
         XCTAssertEqual(adjust("sounds good", ""), "Sounds good")
     }
 
+    func testRichTextSentenceBoundaries() {
+        XCTAssertEqual(adjust("sounds good", "Done.\u{00A0}"), "Sounds good")
+        XCTAssertEqual(adjust("Sounds good", "Done.\u{200B}"), " Sounds good")
+        XCTAssertEqual(adjust("sounds good", "Done.\u{202F}\u{FEFF}"), "Sounds good")
+        XCTAssertEqual(adjust("Sounds good", "I think\u{00A0}"), "sounds good")
+        XCTAssertEqual(adjust("sounds good", "Next line\r\n"), "Sounds good")
+    }
+
     func testUnreadableFieldPastesAsIs() {
         XCTAssertEqual(adjust("Ship it", nil), "Ship it")
     }
