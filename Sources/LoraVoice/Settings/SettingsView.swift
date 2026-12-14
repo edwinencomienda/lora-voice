@@ -44,8 +44,8 @@ struct SettingsView: View {
     @State var keyCheck: APIKeyCheckState = .idle
     @State var toast: String?
     @State var previewPlayer: AVPlayer?
-    @State var hoveredHistoryItemID: UUID?
-    @StateObject var historyPlayback = HistoryPlaybackController()
+    @State var showsAllHistory = false
+    @State var historyPlayback = HistoryPlaybackController()
     @StateObject var permissions = PermissionsMonitor()
     @ObservedObject var updateChecker = UpdateChecker.shared
 

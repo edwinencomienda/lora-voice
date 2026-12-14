@@ -15,12 +15,15 @@ for how releases are made.
 
 ### Changed
 
+- Home shows the 10 latest dictations by default. Choose View All to browse the full saved history.
 - Dictation keeps conversational openings like “So yeah” and “All right, perfect” when cleaning up speech.
 - Dictation now asks AssemblyAI to organize longer messages into paragraphs and lists while keeping short replies casual. Multi-sentence and multiline messages keep their final period.
 - Redesigned the website with a transparent logo, an illustration of a typist switching to voice, and interactive examples for Mail, Messages, and Notes.
 
 ### Fixed
 
+- Removed the blue focus border around the View All and Show Recent link on Home.
+- Home opens faster and scrolls more smoothly by loading history rows as they come into view.
 - Single-sentence dictations now drop the final period even when they exceed 12 words.
 - Consecutive dictations in Sublime Text 4 now use the previous paste for spacing and capitalization when cursor text is unavailable.
 - Rex now adjusts spacing and capitalization using the prompt and ignores the default Codex placeholder.

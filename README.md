@@ -227,7 +227,8 @@ is English-only for now.
   AssemblyAI key and revoke it from the dashboard if you think it has leaked.
 - History (up to 100 transcripts) is stored in Lora Voice's preferences. The 10 most recent
   recordings are saved as WAV files in `~/Library/Application Support/Lora Voice/Recordings/`.
-  Delete history entries from **Settings → Home**.
+  **Settings → Home** shows the latest 10 dictations by default. Choose **View All** to see
+  older entries or **Show Recent** to return to the latest 10. You can delete entries in either view.
 
 ### Reporting a vulnerability
 

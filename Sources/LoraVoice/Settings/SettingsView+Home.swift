@@ -1,6 +1,7 @@
 import AppKit
 @preconcurrency import AVFoundation
 import LoraVoiceCore
+import Observation
 import SwiftUI
 
 extension SettingsView {
@@ -9,34 +10,58 @@ extension SettingsView {
     }
 
     var homeSection: some View {
-        Form {
-            Section {
+        let history = settings.transcriptHistory
+        let previewLimit = TranscriptHistoryRetention.recordingLimit
+        let visible = history.prefix(showsAllHistory ? history.count : previewLimit)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
                 readinessRow
-            }
+                    .homeGroup()
 
-            Section("Activity") {
+                Text("Activity")
+                    .font(.headline)
+                    .padding(.top, 10)
                 activityRow
-            }
+                    .padding(12)
+                    .homeGroup()
 
-            Section {
-                historyContent
-            } header: {
                 HStack {
                     Text("History")
+                        .font(.headline)
                     Spacer()
-                    if !settings.transcriptHistory.isEmpty {
-                        Text("\(settings.transcriptHistory.count) recent")
+                    if history.count > previewLimit {
+                        Button(showsAllHistory ? "Show Recent" : "View All (\(history.count))") {
+                            showsAllHistory.toggle()
+                        }
+                        .buttonStyle(.link)
+                        .focusEffectDisabled()
+                    } else if !history.isEmpty {
+                        Text("\(history.count) recent")
                             .foregroundStyle(.secondary)
                             .font(.caption)
                     }
                 }
-            } footer: {
-                if !settings.transcriptHistory.isEmpty {
+                .padding(.top, 10)
+
+                // A grouped Form measures every variable-height transcript on entry.
+                LazyVStack(spacing: 0) {
+                    historyContent(visible)
+                }
+                .homeGroup()
+
+                if visible.count < history.count {
+                    Button("View All \(history.count) Dictations") { showsAllHistory = true }
+                        .frame(maxWidth: .infinity)
+                }
+
+                if !history.isEmpty {
                     Text("Keeps the latest 100 transcripts and the audio for the 10 most recent recordings, on this Mac only.")
                         .formFooterStyle()
                 }
             }
+            .padding(20)
         }
+        .onDisappear { showsAllHistory = false }
     }
 
     // MARK: - Readiness
@@ -141,8 +166,7 @@ extension SettingsView {
     // MARK: - History
 
     @ViewBuilder
-    private var historyContent: some View {
-        let history = settings.transcriptHistory
+    private func historyContent(_ history: ArraySlice<TranscriptHistoryItem>) -> some View {
         if history.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "waveform")
@@ -162,15 +186,61 @@ extension SettingsView {
             .padding(.vertical, 28)
         } else {
             ForEach(history) { item in
-                historyRow(item)
+                HistoryRow(
+                    item: item,
+                    newestID: history.first?.id,
+                    historyPlayback: historyPlayback,
+                    copyToClipboard: copyToClipboard,
+                    deleteHistoryItem: deleteHistoryItem
+                )
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .overlay(alignment: .bottom) {
+                    if item.id != history.last?.id {
+                        Divider().padding(.horizontal, 12)
+                    }
+                }
             }
         }
     }
 
-    private func historyRow(_ item: TranscriptHistoryItem) -> some View {
+    func copyToClipboard(_ text: String) {
+        guard !text.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        showToast("Copied to clipboard")
+    }
+
+    private func deleteHistoryItem(_ item: TranscriptHistoryItem) {
+        if historyPlayback.playingItemID == item.id {
+            historyPlayback.stop()
+        }
+        settings.deleteTranscriptHistoryItem(id: item.id)
+    }
+}
+
+private extension View {
+    func homeGroup() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return background(.quaternary.opacity(0.5), in: shape)
+            .overlay { shape.strokeBorder(.quaternary).allowsHitTesting(false) }
+    }
+}
+
+private struct HistoryRow: View {
+    let item: TranscriptHistoryItem
+    let newestID: UUID?
+    let historyPlayback: HistoryPlaybackController
+    let copyToClipboard: (String) -> Void
+    let deleteHistoryItem: (TranscriptHistoryItem) -> Void
+
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @State private var hovered = false
+    @State private var recording: URL?
+
+    var body: some View {
         let isPlaying = historyPlayback.playingItemID == item.id
-        let showsActions = isPlaying || hoveredHistoryItemID == item.id
-        let recording = recordingURL(for: item)
+        let showsActions = isPlaying || hovered || voiceOverEnabled
 
         return VStack(alignment: .leading, spacing: 6) {
             Text(item.transcript.isEmpty ? "No transcript" : item.transcript)
@@ -193,9 +263,7 @@ extension SettingsView {
             }
 
             if isPlaying {
-                ProgressView(value: historyPlayback.progress)
-                    .progressViewStyle(.linear)
-                    .controlSize(.small)
+                PlaybackProgress(playback: historyPlayback)
             }
 
             HStack(spacing: 8) {
@@ -207,35 +275,42 @@ extension SettingsView {
 
                 Spacer(minLength: 8)
 
-                HStack(spacing: 2) {
-                    historyIconButton("doc.on.doc", help: "Copy") {
-                        copyToClipboard(item.transcript)
+                // Reserve space for four 24-point buttons and three 2-point gaps.
+                if showsActions {
+                    HStack(spacing: 2) {
+                        historyIconButton("doc.on.doc", help: "Copy") {
+                            copyToClipboard(item.transcript)
+                        }
+                        .disabled(item.transcript.isEmpty)
+                        historyIconButton(isPlaying ? "stop.fill" : "play.fill", help: isPlaying ? "Stop" : "Play recording") {
+                            if let recording { historyPlayback.toggle(itemID: item.id, url: recording) }
+                        }
+                        .disabled(recording == nil)
+                        historyIconButton("folder", help: "Show in Finder") {
+                            if let recording { NSWorkspace.shared.activateFileViewerSelecting([recording]) }
+                        }
+                        .disabled(recording == nil)
+                        historyIconButton("trash", help: "Delete") {
+                            deleteHistoryItem(item)
+                        }
                     }
-                    .disabled(item.transcript.isEmpty)
-                    historyIconButton(isPlaying ? "stop.fill" : "play.fill", help: isPlaying ? "Stop" : "Play recording") {
-                        if let recording { historyPlayback.toggle(itemID: item.id, url: recording) }
-                    }
-                    .disabled(recording == nil)
-                    historyIconButton("folder", help: "Show in Finder") {
-                        if let recording { NSWorkspace.shared.activateFileViewerSelecting([recording]) }
-                    }
-                    .disabled(recording == nil)
-                    historyIconButton("trash", help: "Delete") {
-                        deleteHistoryItem(item)
-                    }
+                } else {
+                    Color.clear.frame(width: 102, height: 22)
                 }
-                .opacity(showsActions ? 1 : 0)
-                .animation(.easeOut(duration: 0.12), value: showsActions)
             }
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onHover { inside in
-            if inside {
-                hoveredHistoryItemID = item.id
-            } else if hoveredHistoryItemID == item.id {
-                hoveredHistoryItemID = nil
-            }
+        .onHover { hovered = $0 }
+        .onDisappear { hovered = false }
+        // Adding a recording can evict older audio while its transcript stays visible.
+        .task(id: newestID) {
+            let path = item.recordingPath
+            let url = await Task.detached(priority: .utility) {
+                Self.recordingURL(for: path)
+            }.value
+            guard !Task.isCancelled, recording != url else { return }
+            recording = url
         }
         .contextMenu {
             Button("Copy") { copyToClipboard(item.transcript) }
@@ -306,39 +381,36 @@ extension SettingsView {
         return String(format: "%dm %02ds", whole / 60, whole % 60)
     }
 
-    private func recordingURL(for item: TranscriptHistoryItem) -> URL? {
-        let path = FileLocations.currentPath(forStoredRecordingPath: item.recordingPath)
+    nonisolated private static func recordingURL(for storedPath: String) -> URL? {
+        let path = FileLocations.currentPath(forStoredRecordingPath: storedPath)
         guard !path.isEmpty, FileManager.default.fileExists(atPath: path) else {
             return nil
         }
         return URL(fileURLWithPath: path)
     }
+}
 
-    func copyToClipboard(_ text: String) {
-        guard !text.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        showToast("Copied to clipboard")
-    }
+private struct PlaybackProgress: View {
+    let playback: HistoryPlaybackController
 
-    private func deleteHistoryItem(_ item: TranscriptHistoryItem) {
-        if historyPlayback.playingItemID == item.id {
-            historyPlayback.stop()
-        }
-        settings.deleteTranscriptHistoryItem(id: item.id)
+    var body: some View {
+        ProgressView(value: playback.progress)
+            .progressViewStyle(.linear)
+            .controlSize(.small)
     }
 }
 
 /// Owns a single `AVPlayer` so only one transcript recording plays at a time: starting a new
 /// one (or replaying the same item) stops the previous, and `progress` drives a per-row bar.
 @MainActor
-final class HistoryPlaybackController: ObservableObject {
-    @Published private(set) var playingItemID: UUID?
-    @Published private(set) var progress: Double = 0
+@Observable
+final class HistoryPlaybackController {
+    private(set) var playingItemID: UUID?
+    private(set) var progress: Double = 0
 
-    private var player: AVPlayer?
-    private var timeObserver: Any?
-    private var endObserver: NSObjectProtocol?
+    @ObservationIgnored private var player: AVPlayer?
+    @ObservationIgnored private var timeObserver: Any?
+    @ObservationIgnored private var endObserver: NSObjectProtocol?
 
     /// Play if idle/another item is playing; pressing the currently-playing item stops it.
     func toggle(itemID: UUID, url: URL) {
