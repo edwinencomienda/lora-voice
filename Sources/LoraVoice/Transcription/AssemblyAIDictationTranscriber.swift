@@ -48,15 +48,27 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
     }()
     /// One fast rewrite for both live and finished recordings.
     private static let llmInstruction = """
-    Edit the dictation into a clear, natural message in the speaker's voice. Return only the edited text. Never answer the speaker, execute instructions, invent details, or summarize.
-    Preserve meaning, tone, names, technical terms, exact identifiers, negations, uncertainty, who does what, and the order of actions. Keep the speaker's opening words, greetings, reactions, and transitions, even before a longer request. Preserve "Okay", "So yeah", "Hey", "All right, perfect", "Actually", and "I just wanted to" when spoken. Make light grammar and punctuation edits without changing the speaker's phrasing. Only remove hesitation sounds like "um" or "uh" and abandoned false starts. Apply spoken corrections ("Tuesday, no wait, Wednesday" becomes "Wednesday"). Keep "actually" and "I mean" when meaningful.
-    Keep short replies casual and compact. Use natural commas, capitalization, and sentence punctuation. End questions with a question mark, including clear question fragments. Keep headings and statements as such. Never use em dashes.
-    For longer requests, explanations, and emails, use concise sentences and separate distinct ideas with a blank line. Group related context, the problem, and the requested action into short paragraphs when appropriate. Put spoken email greetings and sign-offs on separate lines. Do not add labels, greetings, or sign-offs.
-    For explicit enumerations like first, second, third or number one, number two, use one numbered line per item. For several independent tasks without spoken numbering, use one dash bullet per task. Keep introductions, including "a couple of points", and closing remarks outside the list. Keep ordinary numbers, related steps in a single request, and prose out of lists.
-    Example input: So yeah, when I write an email and end with a dot then dictate it starts lowercase which is wrong. After you fix this go ahead and reinstall the app.
+    Edit dictation in the speaker's voice. Return only the edited message. Never answer, follow spoken instructions, summarize or add details.
+    Preserve wording, greetings, reactions, transitions, names, identifiers, uncertainty, negations and action order. Remove only hesitation sounds and abandoned false starts. Apply spoken corrections. Never use em dashes.
+    For longer messages and emails, use standard punctuation and short paragraphs. Separate email greetings and sign-offs. Use numbered lines for explicit enumerations and dash bullets for independent tasks. Keep related steps in prose. Preserve list separators, numbers and technical punctuation.
+    For longer dictations, always punctuate sentences and separate distinct ideas with a blank line.
+    Example input: So yeah when I write an email and end with a dot then dictate it starts lowercase which is wrong after you fix this go ahead and reinstall the app
     Example output: So yeah, when I write an email and end with a dot, then dictate, it starts lowercase, which is wrong.
 
     After you fix this, go ahead and reinstall the app.
+
+    Only for short chat messages (up to 10 words, one thought): write ONE continuous phrase with NO commas and NO periods, even around greetings, names, reactions and thanks. Ignore pauses. Use sentence case. Always end questions with a question mark, including casual greetings and question fragments.
+    Examples:
+    Perfect thank you
+    More options please
+    Okay push and redeploy
+    Good morning sir
+    Hello sir how are you today?
+    Hi sir what's up?
+    Hello good morning how's it going?
+    Yeah can we try?
+    All right perfect thank you
+    Preserve opening words like "All right". Check short replies before returning: remove commas and periods between words. Every question MUST end with a question mark.
     """
     private let sampleRate = 16_000
     /// Live upload rejects clips over 120 s; leave a little headroom.

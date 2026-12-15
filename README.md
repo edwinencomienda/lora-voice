@@ -185,8 +185,11 @@ Lora Voice sends each recording to AssemblyAI's live dictation endpoint as one s
 upload. The request includes your vocabulary and learned words (`keyterms_prompt`), a hint
 (`stt_prompt`) made of your topic plus, when enabled, up to 1,000 characters before your cursor
 and your last few dictations, and a formatting instruction (`llm_instruction`). Both live
-and finished recordings use `rewrite_mode: fast`. The instruction keeps short replies casual,
-separates longer messages into paragraphs, and formats enumerations and independent tasks
+and finished recordings use `rewrite_mode: fast`. For a single chat thought of up to
+10 words, the prompt asks AssemblyAI to skip commas and periods while keeping question
+marks, as in “Hello sir how are you today?” Lora Voice leaves conversational commas
+as returned by AssemblyAI. The prompt asks for paragraphs in longer messages and formats
+enumerations and independent tasks
 as lists. If a one-line email has a named greeting and a signed closing with a different
 first name, Lora Voice separates the greeting, body, closing, and signature locally.
 It also tidies whitespace and drops the final period from a single sentence on one line,

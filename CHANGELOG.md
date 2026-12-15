@@ -15,10 +15,11 @@ for how releases are made.
 
 ### Changed
 
+- Dictation asks AssemblyAI to omit commas and periods in short chat replies while keeping question marks.
 - Warm microphones begin recording before the indicator appears. Short pauses reduce the recording tail, and audio is converted faster for upload.
 - Dictation reuses vocabulary analysis for unchanged history and counts stop preparation toward the recording tail.
 - Home shows the 10 latest dictations by default. Choose View All to browse the full saved history.
-- Dictation keeps conversational openings like “So yeah” and “All right, perfect” when cleaning up speech.
+- Dictation keeps conversational openings like “So yeah” and “All right perfect” when cleaning up speech.
 - Dictation now asks AssemblyAI to organize longer messages into paragraphs and lists while keeping short replies casual. Multi-sentence and multiline messages keep their final period.
 - Redesigned the website with a transparent logo, an illustration of a typist switching to voice, and interactive examples for Mail, Messages, and Notes.
 
