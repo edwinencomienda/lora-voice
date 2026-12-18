@@ -15,7 +15,7 @@ public struct BasicTranscriptProcessor {
     }()
 
     /// Local cleanup after dictation: strip filler sounds and odd spacing while
-    /// preserving the transcriber's casing and commas.
+    /// preserving the transcriber's casing and structured punctuation.
     public static func clean(_ transcript: String) -> String {
         var cleaned = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return cleaned }
@@ -46,6 +46,9 @@ public struct BasicTranscriptProcessor {
             }
         }
 
+        if let list = numberedList(cleaned) { return list }
+        cleaned = cleanChatCommas(cleaned)
+
         // Drop the final period from a single sentence regardless of word count.
         guard cleaned.hasSuffix("."), !cleaned.contains("\n") else { return cleaned }
 
@@ -56,6 +59,94 @@ public struct BasicTranscriptProcessor {
             stop = hasMultipleSentences
         }
         return hasMultipleSentences ? cleaned : removeTrailingPeriod(cleaned)
+    }
+
+    private static let numberWords = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+    private static let itemMarker: NSRegularExpression = {
+        let numbers = numberWords.joined(separator: "|")
+        return try! NSRegularExpression(
+            pattern: #"(?i)\b(?:(?:and|then) +)?number +([1-9][0-9]*|\#(numbers))\b(?![.,][0-9])"#
+        )
+    }()
+
+    /// Recover spoken labels when a fast rewrite leaves the enumeration inline.
+    /// Require a boundary before the list, consecutive labels and a body for every item.
+    private static func numberedList(_ text: String) -> String? {
+        guard text.localizedCaseInsensitiveContains("number ") else { return nil }
+        let markers = itemMarker.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        guard markers.count >= 2, let first = markers.first else { return nil }
+        let source = text as NSString
+        let intro = source.substring(to: first.range.location).trimmingCharacters(in: .whitespaces)
+        if let last = intro.last, !".!?:,;\n".contains(last) { return nil }
+
+        var lines: [String] = []
+        for (index, marker) in markers.enumerated() {
+            let label = source.substring(with: marker.range(at: 1)).lowercased()
+            let number = Int(label) ?? numberWords.firstIndex(of: label).map { $0 + 1 }
+            guard number == index + 1 else { return nil }
+
+            let start = NSMaxRange(marker.range)
+            let end = index + 1 < markers.count ? markers[index + 1].range.location : source.length
+            var body = source.substring(with: NSRange(location: start, length: end - start))
+            guard let separator = body.first, " ,.:;)\n".contains(separator) else { return nil }
+            if ",.:;)".contains(separator) { body.removeFirst() }
+            let endsLine = body.hasSuffix("\n")
+            body = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            if body.lowercased().hasPrefix("is ") { body.removeFirst(3) }
+            if index + 1 < markers.count {
+                let next = source.substring(with: markers[index + 1].range).lowercased()
+                if next.hasPrefix("number "), let last = body.last,
+                   !".!?,:;".contains(last), !endsLine { return nil }
+            }
+            if body.last == "," || body.last == ";" { body.removeLast() }
+            guard !body.isEmpty else { return nil }
+            // Preserve acronyms, product casing and identifiers like iOS or getUser.
+            let word = body.prefix(while: { $0.isLetter })
+            let rest = body.dropFirst(word.count)
+            if let first = word.first, first.isLowercase, !word.contains(where: { $0.isUppercase }),
+               rest.isEmpty || rest == "." || rest.first.map({ " ,!?".contains($0) }) == true {
+                body = first.uppercased() + body.dropFirst()
+            }
+            lines.append("\(index + 1). \(body)")
+        }
+        let lead = intro.trimmingCharacters(in: .newlines)
+        return (lead.isEmpty ? "" : lead + "\n\n") + lines.joined(separator: "\n")
+    }
+
+    private static let chatOpeners: Set<String> = [
+        "hi", "hey", "hello", "good morning", "good afternoon", "good evening",
+        "okay", "ok", "all right", "alright", "yes", "yeah", "so yeah", "yep",
+        "sure", "perfect", "awesome", "great", "nice", "cool", "sounds good",
+        "thanks", "thank you", "ah", "hmm"
+    ]
+    private static let chatClosings: Set<String> = [
+        "sir", "ma'am", "ma’am", "please", "thanks", "thank you"
+    ]
+
+    /// Only remove commas when every separator has a conversational role.
+    /// An unrecognized boundary could be a list or a clause, so keep the whole reply.
+    private static func cleanChatCommas(_ text: String) -> String {
+        guard text.contains(", "), !text.contains("\n"),
+              text.split(separator: " ", maxSplits: 10).count <= 10 else { return text }
+        let body = ".!?".contains(text.last ?? " ") ? text.dropLast() : text[...]
+        guard body.allSatisfy({ $0.isLetter || $0.isNumber || " ,’'-".contains($0) }),
+              body.first?.isLetter == true else { return text }
+
+        let parts = body.components(separatedBy: ", ")
+        guard parts.allSatisfy({ !$0.isEmpty && !$0.contains(",") }) else { return text }
+        let last = parts.count - 1
+        for index in 0..<last {
+            let left = parts[index].lowercased()
+            let right = parts[index + 1].lowercased()
+            if index + 1 == last && chatClosings.contains(right) { continue }
+            if chatOpeners.contains(left) { continue }
+            if index > 0 && chatClosings.contains(left) { continue }
+            if let split = left.lastIndex(of: " "),
+               chatOpeners.contains(String(left[..<split])),
+               chatClosings.contains(String(left[left.index(after: split)...])) { continue }
+            return text
+        }
+        return text.replacingOccurrences(of: ", ", with: " ")
     }
 
     private static func replace(_ regex: NSRegularExpression, in text: String, with template: String) -> String {

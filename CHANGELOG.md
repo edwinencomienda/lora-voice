@@ -32,6 +32,8 @@ for how releases are made.
 
 ### Fixed
 
+- Explicit spoken lists such as “number one” and “number two” now get separate numbered lines when AssemblyAI leaves them in a paragraph.
+- Short replies like “Just let me know sir” now drop conversational commas even when AssemblyAI adds them.
 - The recording bars settle into dots during quiet pauses and respond less to background noise.
 - Removed the blue focus border around the View All and Show Recent link on Home.
 - Home opens faster and scrolls more smoothly by loading history rows as they come into view.

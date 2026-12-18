@@ -201,10 +201,15 @@ upload. The request includes your vocabulary and learned words (`keyterms_prompt
 and your last few dictations, and a formatting instruction (`llm_instruction`). Both live
 and finished recordings use `rewrite_mode: fast`. For a single chat thought of up to
 10 words, the prompt asks AssemblyAI to skip commas and periods while keeping question
-marks, as in “Hello sir how are you today?” Lora Voice leaves conversational commas
-as returned by AssemblyAI. The prompt asks for paragraphs in longer messages and formats
-enumerations and independent tasks
-as lists. If a one-line email has a named greeting and a signed closing with a different
+marks, as in “Hello sir how are you today?” For single-line replies of up to
+10 words, Lora Voice also removes commas around common greetings, reactions and
+courtesy phrases locally. For example, “Just let me know, sir.” becomes “Just let
+me know sir”. If any comma looks like a list separator or an unfamiliar phrase
+boundary, the app keeps the commas. The prompt asks for paragraphs in longer messages and formats
+enumerations and independent tasks as lists. If AssemblyAI leaves explicit labels
+like “Number 1, update the header. Number 2, fix the links.” in prose, Lora Voice
+puts each item on a numbered line. This local fallback requires at least two
+consecutive labels starting at one, in digits or words (one through ten). If a one-line email has a named greeting and a signed closing with a different
 first name, Lora Voice separates the greeting, body, closing, and signature locally.
 It also tidies whitespace and drops the final period from a single sentence on one line,
 regardless of length. Context-aware paste adjusts spacing and
