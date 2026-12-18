@@ -131,6 +131,13 @@ you used it. You can then delete `/Applications/LightWhisper.app`.
 
 ## Using Lora Voice
 
+The compact floating recorder (80 × 32 points) follows macOS appearance even when
+the app has a separate theme. It shows dark bars on white in Light Mode and white
+bars on charcoal in Dark Mode. Neighboring bars
+take turns peaking as you speak. They settle into dots during quiet pauses and switch to a spinner
+while your dictation is processed. The display threshold only affects the bars.
+Hover over the waveform to see the microphone name. Drag the recorder to move it.
+
 The default shortcut is **⌥Space**. Lora Voice lives in the menu bar as its logo, a circle with
 an L cut out of it. The icon turns purple while you're recording. The menu also has **Paste Last
 Transcript**, the microphone picker, sound effects, and Start at Login.
@@ -151,14 +158,21 @@ Settings save as you change them. Open them from the menu bar icon → **Setting
 
 | Section | What's there |
 | --- | --- |
-| **Home** | Setup status, dictation stats, and history. Hover an entry to copy it, play its audio, or show it in Finder. |
+| **Home** | Setup status, dictation stats, and history with saved provider labels. Hover an entry to copy it, play its audio, or show it in Finder. |
 | **AssemblyAI** | API key (with a Verify button), the **Topic** hint (Software Engineering, Business, Medical, Legal, and more, or your own description), and **Text Before Your Cursor**: use it as a hint, and context-aware paste |
 | **Vocabulary** | Names, brands, and jargon sent to AssemblyAI as key terms, and words learned from history (each one can be removed) |
 | **Shortcuts** | Add, change, or remove shortcuts and choose Toggle, Hold, or Auto |
 | **Microphone** | System default or a priority list, input boost, auto gain, and keeping the mic warm |
-| **Sound** | Start/stop sound (Sound 1 or Sound 2) and volume, and what happens to other apps' audio while you dictate |
+| **Sound** | Recording sounds (Sound 1, Sound 2, Lora Keys or Lora Felt) and volume, and what happens to other apps' audio while you dictate |
 | **Appearance** | Light/Dark theme, whether the recording indicator follows your cursor, and the always-on mini recorder |
 | **Advanced** | Start at Login, recording tail, update checks, permission status, and the recordings folder |
+
+**Lora Felt** is the default. Existing sound selections are preserved.
+In **Settings → Sound**, select **Lora Keys** for a mechanical tap and crisp
+release, or **Lora Felt** for a softer rising tap and a low, rounded release.
+Selecting either previews both cues. Each set also has separate sounds for
+cancellation, errors and pastes that take at least two seconds after release.
+Run `python3 scripts/generate_lora_keys.py` to regenerate both original sets.
 
 ### Microphone
 

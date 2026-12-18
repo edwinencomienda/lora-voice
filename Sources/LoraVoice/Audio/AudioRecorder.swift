@@ -577,19 +577,19 @@ final class AudioRecorder {
         } else if isBufferingPendingLiveSamples {
             pendingLiveSamples.append(contentsOf: UnsafeBufferPointer(start: samples, count: sampleCount))
         }
+        let level = WaveformLevel.amplitude(rms: rms, conditioner: autoGainEnabled ? audioConditioner : nil)
         audioLock.unlock()
 
-        updateAudioLevel(rms: rms)
+        updateAudioLevel(level)
         AudioQueueEnqueueBuffer(queue, buffer, 0, nil)
     }
 
-    private func updateAudioLevel(rms: Float) {
+    private func updateAudioLevel(_ level: Double) {
         let now = DispatchTime.now().uptimeNanoseconds
         guard now &- lastLevelUpdateUptime >= Self.minLevelUpdateIntervalNanos else {
             return
         }
         lastLevelUpdateUptime = now
-        let level = min(1, Double(rms) * 18)
 
         DispatchQueue.main.async { [weak self] in
             self?.status.updateAudioLevel(level)

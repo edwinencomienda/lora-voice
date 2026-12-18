@@ -267,11 +267,23 @@ private struct HistoryRow: View {
             }
 
             HStack(spacing: 8) {
+                if let model = item.modelName, let provider = providerName(for: model) {
+                    Text(provider)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(.quaternary, in: Capsule())
+                        .fixedSize()
+                        .accessibilityLabel("Provider: \(provider)")
+                        .help(model)
+                }
+
                 Text(historyMetadata(item))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                    .lineLimit(1)
+                    .lineLimit(2)
 
                 Spacer(minLength: 8)
 
@@ -354,6 +366,12 @@ private struct HistoryRow: View {
             return value
         }
         return normalized(item.rawTranscript) != normalized(item.transcript)
+    }
+
+    // Preserve historical provider labels from saved dictation model names.
+    private func providerName(for model: String) -> String? {
+        guard let suffix = model.range(of: " Dictation"), suffix.lowerBound != model.startIndex else { return nil }
+        return String(model[..<suffix.lowerBound])
     }
 
     private func historyMetadata(_ item: TranscriptHistoryItem) -> String {

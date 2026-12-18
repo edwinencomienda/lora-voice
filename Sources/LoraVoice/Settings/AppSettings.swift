@@ -253,7 +253,7 @@ final class AppSettings: ObservableObject {
 
     var soundEffectSet: SoundEffectSet {
         get {
-            SoundEffectSet(rawValue: PreferencesStore.shared.integer(forKey: soundEffectSetKey)) ?? .sound1
+            SoundEffectSet.saved(PreferencesStore.shared.integer(forKey: soundEffectSetKey))
         }
         set {
             objectWillChange.send()

@@ -9,12 +9,19 @@ for how releases are made.
 
 ### Added
 
+- Added Lora Keys, an original set of five synthesized mechanical key sounds in Settings → Sound.
+- Lora Felt is the default recording sound for new installs. Existing sound selections are preserved.
+- History shows which provider handled each dictation. Hover over the provider to see the saved model name.
 - First-time setup now asks you to keep ⌥Space or choose your own dictation shortcut.
 - An animated website illustration that replays when you select a dictation example and respects reduced motion.
 - A light and dark mode switch on the website that remembers your choice.
 
 ### Changed
 
+- Only the floating recorder’s outer panel casts a shadow in Light and Dark Mode.
+- The floating recorder follows macOS Light and Dark Mode independently of the app theme.
+- Neighboring waveform bars now alternate heights as you speak, even during sustained sounds.
+- The floating recorder now shows a centered nine-bar waveform on a compact 80 × 32 point panel and a spinner during transcription.
 - Dictation asks AssemblyAI to omit commas and periods in short chat replies while keeping question marks.
 - Warm microphones begin recording before the indicator appears. Short pauses reduce the recording tail, and audio is converted faster for upload.
 - Dictation reuses vocabulary analysis for unchanged history and counts stop preparation toward the recording tail.
@@ -25,6 +32,7 @@ for how releases are made.
 
 ### Fixed
 
+- The recording bars settle into dots during quiet pauses and respond less to background noise.
 - Removed the blue focus border around the View All and Show Recent link on Home.
 - Home opens faster and scrolls more smoothly by loading history rows as they come into view.
 - Single-sentence dictations now drop the final period even when they exceed 12 words.

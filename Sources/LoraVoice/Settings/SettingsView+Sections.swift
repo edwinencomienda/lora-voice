@@ -533,7 +533,7 @@ extension SettingsView {
                         Text(set.displayName).tag(set)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
 
                 LabeledContent("Volume") {
                     HStack(spacing: 10) {
@@ -590,11 +590,15 @@ extension SettingsView {
     }
 
     private func previewSoundEffect(_ set: SoundEffectSet) {
-        let resource = set.resource(isStart: true)
-        guard let url = Bundle.loraVoiceResources.url(forResource: resource.name, withExtension: resource.ext, subdirectory: "Resources/Sounds") else {
-            return
+        let cues: [SoundEffectSet.Cue] = set.playsOnRelease ? [.start, .stop] : [.start]
+        let items = cues.compactMap { cue -> AVPlayerItem? in
+            guard let resource = set.resource(cue),
+                  let url = Bundle.loraVoiceResources.url(forResource: resource.name, withExtension: resource.ext,
+                                                           subdirectory: "Resources/Sounds") else { return nil }
+            return AVPlayerItem(url: url)
         }
-        let player = AVPlayer(url: url)
+        previewPlayer?.pause()
+        let player = AVQueuePlayer(items: items)
         player.volume = Float(settings.soundVolume)
         previewPlayer = player
         player.play()
@@ -621,12 +625,12 @@ extension SettingsView {
 
                 Toggle(isOn: binding(\.alwaysShowMiniRecorder) { onAlwaysOnChanged($0) }) {
                     Text("Always show mini recorder")
-                    Text("Keep a small mic pill on screen. Click it to start or stop; drag to move it.")
+                    Text("Keep a small microphone button on screen. Click to start or stop recording, or drag to move it.")
                 }
             } header: {
                 Text("Recording Indicator")
             } footer: {
-                Text("Shows a live waveform next to your microphone's name, then your words as you speak. Drag it to move it.")
+                Text("Nine bars respond to your voice. A spinner appears while your dictation is being transcribed. Drag the recorder to move it.")
                     .formFooterStyle()
             }
         }

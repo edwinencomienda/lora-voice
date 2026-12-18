@@ -44,8 +44,7 @@ final class RecordingStatus: ObservableObject {
     }
 
     func updateAudioLevel(_ level: Double) {
-        // Store the raw level; the visualizer applies its own fast-attack / quick-decay
-        // envelope per frame so it reacts snappily like a radio VU meter.
-        audioLevel = min(max(level, 0), 1)
+        let next = min(max(level, 0), 1)
+        if next != audioLevel { audioLevel = next }
     }
 }

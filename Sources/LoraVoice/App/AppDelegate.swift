@@ -621,9 +621,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         recordingProcessingTask = Task { @MainActor in
             guard activeProcessingOperationID == operationID else { return }
 
+            isProcessingRecording = true
+            // Keep the operation active through error handling and its feedback cue.
+            defer { finishProcessingOperation(operationID) }
+            let cueSet = appSettings.soundEffectSet
             do {
-                isProcessingRecording = true
-                defer { finishProcessingOperation(operationID) }
 
                 let tailSettingMs = appSettings.recordingTailMilliseconds
                 let waitMs = RecordingTail.waitMilliseconds(
@@ -669,6 +671,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 updateMenuBarIcon(isRecording: false)
                 outputVolume.restoreAfterRecording()
                 inputVolume.restoreAfterRecording()
+
+                // Both Lora sets separate release from slow completion. Restore output in
+                // parallel with transcription so the cue never delays the paste.
+                let releaseCue: Task<ContinuousClock.Instant?, Never>? = cueSet.playsOnRelease
+                    ? Task { @MainActor in
+                        await waitForVolumeRestore()
+                        guard !Task.isCancelled else { return nil }
+                        soundEffects.playCue(.stop, set: cueSet)
+                        return .now
+                    } : nil
+                defer { releaseCue?.cancel() }
 
                 let audioDuration = recording.duration
                 let transcriptionModelName = Self.transcriptionModelName
@@ -801,11 +814,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 if appSettings.useNearbyText, nearby?.isSecure != true {
                     recentDictations.add(historyText)
                 }
-                // The stop cue signals "your text has been pasted", so it's gated on
-                // transcription completing. The volume restore is CoreAudio-fast now, so
-                // the wait below is effectively zero and the cue plays at full volume.
-                await waitForVolumeRestore()
-                soundEffects.playStop()
+                if let releaseCue {
+                    if let released = await releaseCue.value, pasteResult != nil,
+                       released.duration(to: .now) >= .seconds(2) {
+                        soundEffects.playCue(.done, set: cueSet)
+                    }
+                } else {
+                    await waitForVolumeRestore()
+                    soundEffects.playCue(.stop, set: cueSet)
+                }
                 logTranscription(
                     audioDuration: audioDuration,
                     transcriptionDuration: transcriptionDuration,
@@ -872,6 +889,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 if case LoraVoiceError.noAudioCaptured = error {
                     print("[Lora Voice] No audio captured — stopping quietly")
                     return
+                }
+                if cueSet.resource(.error) != nil {
+                    await waitForVolumeRestore()
+                    guard activeProcessingOperationID == operationID else { return }
+                    soundEffects.playCue(.error, set: cueSet)
                 }
                 showAlert(title: "Transcription failed", message: error.localizedDescription)
             }
@@ -977,7 +999,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         inputVolume.restoreAfterRecording()
         Task { @MainActor in
             await waitForVolumeRestore()
-            soundEffects.playStop()
+            soundEffects.playCue(.cancel, set: appSettings.soundEffectSet)
         }
         prewarmRecorderIfAuthorized()
         disarmEscapeHotKey()

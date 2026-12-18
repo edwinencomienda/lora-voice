@@ -64,11 +64,15 @@ final class SoundEffectsPlayer {
     /// Plays the start cue. `onFinished` fires on the main thread the instant the cue's audio has
     /// actually finished playing back through the output device — not an estimated duration.
     func playStart(onFinished: (() -> Void)? = nil) {
-        play(settings.soundEffectSet.resource(isStart: true), volume: Float(settings.soundVolume), onFinished: onFinished)
+        playCue(.start, set: settings.soundEffectSet, onFinished: onFinished)
     }
 
-    func playStop() {
-        play(settings.soundEffectSet.resource(isStart: false), volume: Float(settings.soundVolume))
+    func playCue(_ cue: SoundEffectSet.Cue, set: SoundEffectSet, onFinished: (() -> Void)? = nil) {
+        guard let resource = set.resource(cue) else {
+            Self.fireOnMain(onFinished)
+            return
+        }
+        play(resource, volume: Float(settings.soundVolume), onFinished: onFinished)
     }
 
     // MARK: - Playback
@@ -136,8 +140,9 @@ final class SoundEffectsPlayer {
 
     private func loadAllBuffers() {
         for set in SoundEffectSet.allCases {
-            _ = buffer(for: set.resource(isStart: true))
-            _ = buffer(for: set.resource(isStart: false))
+            for cue in SoundEffectSet.Cue.allCases {
+                if let resource = set.resource(cue) { _ = buffer(for: resource) }
+            }
         }
     }
 
@@ -152,7 +157,8 @@ final class SoundEffectsPlayer {
 
     private func loadBuffer(for resource: (name: String, ext: String)) -> AVAudioPCMBuffer? {
         let key = "\(resource.name).\(resource.ext)"
-        guard let url = Bundle.loraVoiceResources.url(forResource: resource.name, withExtension: resource.ext, subdirectory: "Resources/Sounds") else {
+        guard let url = Bundle.loraVoiceResources.url(forResource: resource.name, withExtension: resource.ext,
+                                                       subdirectory: "Resources/Sounds") else {
             NSLog("Missing sound effect: \(key)")
             return nil
         }

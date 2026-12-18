@@ -51,19 +51,35 @@ final class RecordingIndicatorWindow: NSObject, NSWindowDelegate {
             status: status,
             onSizeChange: { [weak self] size in self?.pillSize = size }
         )
+        // The app can force its own appearance. Keep the floating panel tied
+        // to macOS independently, including when Auto changes at sunset.
+        syncSystemAppearance()
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(systemAppearanceChanged(_:)),
+            name: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil
+        )
         window.contentView = contentView
         window.isOpaque = false
         window.backgroundColor = .clear
         window.level = .floating
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        // The pill draws its own shadow, shaped like the pill. A window shadow would trace the
-        // whole canvas.
+        // Only the panel background draws a shadow, never the transparent canvas.
         window.hasShadow = false
         updateDragBehavior()
         window.delegate = self
     }
 
+    @objc private func systemAppearanceChanged(_ notification: Notification) {
+        syncSystemAppearance()
+    }
+
+    private func syncSystemAppearance() {
+        let dark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    }
+
     func show() {
+        syncSystemAppearance()
         updateDragBehavior()
         // Always-on mode: the pill is already on screen, so just expand in place — the phase change
         // drives the resize. Skip the entrance bounce and re-positioning.
@@ -82,6 +98,7 @@ final class RecordingIndicatorWindow: NSObject, NSWindowDelegate {
     /// when the setting is turned on.
     func showAlwaysOnPill() {
         guard settings.alwaysShowMiniRecorder else { return }
+        syncSystemAppearance()
         status.endRecordingRun()  // ensure idle phase → the view renders the pill
         updateDragBehavior()
         position()
