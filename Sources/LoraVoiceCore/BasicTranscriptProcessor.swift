@@ -29,7 +29,7 @@ public struct BasicTranscriptProcessor {
             line = replace(fillerRegex, in: line, with: "")
             line = replace(horizontalSpaceRegex, in: line, with: " ")
             line = replace(spaceBeforePunctuationRegex, in: line, with: "$1")
-            return line.trimmingCharacters(in: .whitespaces)
+            return cleanRestarts(line.trimmingCharacters(in: .whitespaces))
         }.joined(separator: "\n")
         cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -59,6 +59,48 @@ public struct BasicTranscriptProcessor {
             stop = hasMultipleSentences
         }
         return hasMultipleSentences ? cleaned : removeTrailingPeriod(cleaned)
+    }
+
+    // Only collapse a repeated phrase when a hesitation separates the copies
+    // or the speaker repeats a common lead-in. Keep emphasis like "very, very".
+    private static let phraseRestart = try! NSRegularExpression(pattern:
+        #"(?i)\b([\p{L}’']+(?: [\p{L}’']+){1,5})(?:,? (?:yeah|like|I mean(?:,? like)?|sorry|actually),? \1\b)+"#)
+    private static let repeatedLead = try! NSRegularExpression(pattern:
+        #"(?i)\b(for example|I (?:think|want to|need to|mean)|we (?:need to|should)|can (?:you|we)|the|I|we|to|and)(?:,? \1\b)+(?= [\p{L}]|, )"#)
+    private static let trailingFiller = try! NSRegularExpression(pattern:
+        #"(?i)(?<=[\p{L}\d]),? but yeah(?=[.!]?$)"#)
+    private static let hesitationCluster = try! NSRegularExpression(pattern:
+        #"(?i), I mean,? like, (?=[\p{L}])"#)
+
+    // "I don't mean Monday, I mean Friday" is a contrast, not a restart.
+    private static let negatedContrast = try! NSRegularExpression(pattern:
+        #"(?i)\b(?:not|never|no(?! wait\b)|\w+n['’]t mean) (?:on |at |for )?\w+[, ]"#)
+
+    // Only drop a superseded value when a correction cue joins matching types.
+    private static let corrections: [NSRegularExpression] = {
+        let cue = #",? (?:no,? wait|sorry,? I mean|I mean|make that|scratch that),? "#
+        let weekday = #"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)"#
+        let time = #"(?:[01]?\d|2[0-3])(?::[0-5]\d)?(?: ?[ap]m)?"#
+        return [weekday, time].map { value in
+            try! NSRegularExpression(pattern:
+                #"(?i)(?<![\w:.,/-])\#(value)\#(cue)(\#(value))\b(?![:/-]|[.,]\d)"#)
+        }
+    }()
+
+    private static func cleanRestarts(_ text: String) -> String {
+        guard text.contains(" "), !text.contains("`"), !text.contains("\""),
+              !text.contains("“"), !text.contains("”") else { return text }
+        var line = text
+        let range = NSRange(text.startIndex..., in: text)
+        if negatedContrast.firstMatch(in: text, range: range) == nil {
+            for regex in corrections {
+                line = replace(regex, in: line, with: "$1")
+            }
+        }
+        line = replace(phraseRestart, in: line, with: "$1")
+        line = replace(hesitationCluster, in: line, with: " ")
+        line = replace(repeatedLead, in: line, with: "$1")
+        return replace(trailingFiller, in: line, with: "")
     }
 
     private static let numberWords = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
@@ -117,7 +159,7 @@ public struct BasicTranscriptProcessor {
         "hi", "hey", "hello", "good morning", "good afternoon", "good evening",
         "okay", "ok", "all right", "alright", "yes", "yeah", "so yeah", "yep",
         "sure", "perfect", "awesome", "great", "nice", "cool", "sounds good",
-        "thanks", "thank you", "ah", "hmm"
+        "thanks", "thank you", "ah", "hmm", "for example"
     ]
     private static let chatClosings: Set<String> = [
         "sir", "ma'am", "ma’am", "please", "thanks", "thank you"

@@ -32,6 +32,7 @@ for how releases are made.
 
 ### Fixed
 
+- Dictation now catches more accidental repeats, trailing fillers and explicit corrections to days and times.
 - Explicit spoken lists such as “number one” and “number two” now get separate numbered lines when AssemblyAI leaves them in a paragraph.
 - Short replies like “Just let me know sir” now drop conversational commas even when AssemblyAI adds them.
 - The recording bars settle into dots during quiet pauses and respond less to background noise.

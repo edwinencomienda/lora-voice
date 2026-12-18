@@ -2,6 +2,47 @@ import XCTest
 import LoraVoiceCore
 
 final class BasicTranscriptProcessorTests: XCTestCase {
+    func testRemovesAbandonedRestartsAndTrailingFillers() {
+        for (input, expected) in [
+            ("For example, yeah, for example, the previous one.", "For example the previous one"),
+            ("For example, for example, the next one.", "For example the next one"),
+            ("Can you, um, can you check the logs?", "Can you check the logs?"),
+            ("We need to, I mean, we need to try again.", "We need to try again"),
+            ("I, I think the the change works, but yeah.", "I think the change works"),
+            ("It works better but yeah", "It works better"),
+            ("It works, I mean like, most of the time.", "It works most of the time"),
+            ("1. Check the the logs.\n2. Try again, but yeah.", "1. Check the logs.\n2. Try again.")
+        ] {
+            let result = BasicTranscriptProcessor.clean(input)
+            XCTAssertEqual(result, expected, input)
+            XCTAssertEqual(BasicTranscriptProcessor.clean(result), expected)
+        }
+    }
+
+    func testKeepsTheCorrectedValue() {
+        for (input, expected) in [
+            ("Meet on Tuesday, no wait, Wednesday.", "Meet on Wednesday"),
+            ("Can we meet at 3 PM, I mean 4 PM?", "Can we meet at 4 PM?"),
+            ("Don't schedule it for Monday, sorry, I mean Friday.", "Don't schedule it for Friday"),
+            ("Move it to 10:30, make that 11:15.", "Move it to 11:15")
+        ] {
+            XCTAssertEqual(BasicTranscriptProcessor.clean(input), expected)
+        }
+    }
+
+    func testPreservesEmphasisMeaningfulFillersAndAmbiguousCorrections() {
+        for text in [
+            "So yeah I really, really like that", "No, no, that's not what I mean",
+            "You know what I mean?", "I mean it", "But yeah", "Like this?",
+            "Please don't go, go home instead", "We had had enough",
+            "Keep the phrase “for example, yeah, for example”",
+            "Use version 1.2, I mean 3.4", "Tuesday, I mean the whole day",
+            "I don't mean Monday, I mean Friday", "Not Tuesday, I mean Wednesday", "The value is 1,500, make that 2,500"
+        ] {
+            XCTAssertEqual(BasicTranscriptProcessor.clean(text), text)
+        }
+    }
+
     func testSpokenEnumerationAfterIntro() {
         let input = "A few things to update. Number 1, navigation. Number 2, the menu. And number 3 is the footer."
         XCTAssertEqual(BasicTranscriptProcessor.clean(input),

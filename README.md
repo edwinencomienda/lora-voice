@@ -24,8 +24,8 @@
 
 Press a shortcut in any app, speak, and press it again. Lora Voice streams your voice to
 AssemblyAI while you talk and pastes clean, punctuated text where your cursor is. AssemblyAI
-is asked to keep conversational openers, remove hesitation sounds, and resolve self-corrections ("Tuesday, no wait, Wednesday") on its side,
-so there's no second AI pass and no extra API key.
+is asked to keep conversational openers, remove hesitation sounds, and resolve self-corrections.
+Lora Voice also checks for common restarts locally, with no second AI pass or extra API key.
 
 Lora Voice is free and open source. You bring your own AssemblyAI key and pay AssemblyAI
 directly for what you use.
@@ -211,7 +211,12 @@ like “Number 1, update the header. Number 2, fix the links.” in prose, Lora 
 puts each item on a numbered line. This local fallback requires at least two
 consecutive labels starting at one, in digits or words (one through ten). If a one-line email has a named greeting and a signed closing with a different
 first name, Lora Voice separates the greeting, body, closing, and signature locally.
-It also tidies whitespace and drops the final period from a single sentence on one line,
+The local cleanup collapses repeated lead-ins such as “For example, yeah, for example”,
+removes trailing “but yeah” and handles clear corrections such as “Tuesday, no wait,
+Wednesday”. More complex changes of intent rely on AssemblyAI. The local rules
+leave emphasis like “really, really” intact.
+
+Lora Voice also tidies whitespace and drops the final period from a single sentence on one line,
 regardless of length. Context-aware paste adjusts spacing and
 capitalization to fit the text before the cursor.
 It capitalizes the first word after sentence-ending punctuation or a line break, even when
