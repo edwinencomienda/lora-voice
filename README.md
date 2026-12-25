@@ -133,10 +133,11 @@ you used it. You can then delete `/Applications/LightWhisper.app`.
 
 The compact floating recorder (80 × 32 points) follows macOS appearance even when
 the app has a separate theme. It shows dark bars on white in Light Mode and white
-bars on charcoal in Dark Mode. Neighboring bars
-take turns peaking as you speak. They settle into dots during quiet pauses and switch to a spinner
-while your dictation is processed. The display threshold only affects the bars.
-Hover over the waveform to see the microphone name. Drag the recorder to move it.
+bars on near-black in Dark Mode. By default, seven thick bars spring up
+with your voice and settle softly into dots during quiet pauses. You can choose a flowing wave instead,
+which flattens into a line when you pause. Both switch to a spinner
+while your dictation is processed. The display threshold only affects the animation.
+Hover over the animation to see the microphone name. Drag the recorder to move it.
 
 The default shortcut is **⌥Space**. Lora Voice lives in the menu bar as its logo, a circle with
 an L cut out of it. The icon turns purple while you're recording. The menu also has **Paste Last
@@ -164,7 +165,7 @@ Settings save as you change them. Open them from the menu bar icon → **Setting
 | **Shortcuts** | Add, change, or remove shortcuts and choose Toggle, Hold, or Auto |
 | **Microphone** | System default or a priority list, input boost, auto gain, and keeping the mic warm |
 | **Sound** | Recording sounds (Sound 1, Sound 2, Lora Keys or Lora Felt) and volume, and what happens to other apps' audio while you dictate |
-| **Appearance** | Light/Dark theme, whether the recording indicator follows your cursor, and the always-on mini recorder |
+| **Appearance** | Light/Dark theme, the recording animation (spring bars or flowing wave), whether the recording indicator follows your cursor, and the always-on mini recorder |
 | **Advanced** | Start at Login, recording tail, update checks, permission status, and the recordings folder |
 
 **Lora Felt** is the default. Existing sound selections are preserved.

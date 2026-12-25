@@ -50,6 +50,7 @@ final class AppSettings: ObservableObject {
 
     private let appAppearanceKey = "appAppearance"
     private let soundVolumeKey = "soundEffectVolume"
+    private let waveformStyleKey = "waveformStyle"
     private let soundEffectSetKey = "soundEffectSet"
     private let lastTranscriptKey = "lastTranscript"
     private let lastRawTranscriptKey = "lastRawTranscript"
@@ -108,6 +109,16 @@ final class AppSettings: ObservableObject {
         set {
             objectWillChange.send()
             PreferencesStore.shared.set(newValue, forKey: recordingIndicatorFollowsCursorKey)
+        }
+    }
+
+    var waveformStyle: WaveformStyle {
+        get {
+            PreferencesStore.shared.string(forKey: waveformStyleKey).flatMap(WaveformStyle.init) ?? .springBars
+        }
+        set {
+            objectWillChange.send()
+            PreferencesStore.shared.set(newValue.rawValue, forKey: waveformStyleKey)
         }
     }
 

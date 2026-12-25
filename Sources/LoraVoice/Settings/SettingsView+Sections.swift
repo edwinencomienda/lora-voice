@@ -618,6 +618,13 @@ extension SettingsView {
             }
 
             Section {
+                Picker("Animation", selection: binding(\.waveformStyle)) {
+                    ForEach(WaveformStyle.allCases) { style in
+                        Text(style.displayName).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+
                 Toggle(isOn: binding(\.recordingIndicatorFollowsCursor)) {
                     Text("Follow cursor")
                     Text("Show the indicator just above your cursor each time you record.")
@@ -630,7 +637,7 @@ extension SettingsView {
             } header: {
                 Text("Recording Indicator")
             } footer: {
-                Text("Nine bars respond to your voice. A spinner appears while your dictation is being transcribed. Drag the recorder to move it.")
+                Text("The animation responds to your voice. A spinner appears while your dictation is being transcribed. Drag the recorder to move it.")
                     .formFooterStyle()
             }
         }

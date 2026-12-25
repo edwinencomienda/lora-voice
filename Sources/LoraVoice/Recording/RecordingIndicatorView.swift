@@ -29,11 +29,11 @@ struct RecordingIndicatorView: View {
             .foregroundStyle(dark ? Color.white : charcoal)
             .frame(width: currentSize.width, height: currentSize.height)
             .background {
-                panel.fill(dark ? charcoal : Color.white)
+                panel.fill(dark ? Color(white: 0.04) : Color.white)
                     .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
             }
             .overlay {
-                panel.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+                panel.strokeBorder(dark ? Color.white.opacity(0.22) : Color.black.opacity(0.10), lineWidth: dark ? 1 : 0.5)
                     .allowsHitTesting(false)
             }
             .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: currentSize)
@@ -56,7 +56,12 @@ struct RecordingIndicatorView: View {
                 .onHover { isHovering = $0 }
                 .help("Click to record · drag to move")
         case .recording:
-            RecordingWaveform(level: status.audioLevel)
+            Group {
+                switch settings.waveformStyle {
+                case .springBars: RecordingWaveform(level: status.audioLevel)
+                case .flowingWave: FlowingWaveform(level: status.audioLevel)
+                }
+            }
                 .id(status.recordingRunID)
                 .help(status.microphoneName)
         case .preparingModel, .transcribing:
@@ -79,18 +84,79 @@ struct RecordingIndicatorView: View {
 private struct RecordingWaveform: View {
     let level: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var springs = WaveformSprings()
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: level == 0 || reduceMotion)) { tick in
-            let time = reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate
+        // Keeps ticking through silence so the springs can settle.
+        TimelineView(.animation(paused: reduceMotion)) { tick in
+            let heights = springs.heights(level: level, at: tick.date, still: reduceMotion)
             HStack(spacing: 3) {
-                ForEach(0..<9, id: \.self) { index in
-                    let height = WaveformLevel.barHeight(index: index, level: level, time: time)
+                ForEach(heights.indices, id: \.self) { index in
                     Capsule()
-                        .frame(width: 3, height: height)
-                        .animation(reduceMotion ? nil : .easeOut(duration: level == 0 ? 0.09 : 0.07), value: height)
+                        .frame(width: 5, height: heights[index])
                 }
             }
         }
+    }
+}
+
+/// Spring positions carried between timeline frames.
+private final class WaveformSprings {
+    private var bars = [SpringBar](repeating: SpringBar(), count: 7)
+    private var lastDate: Date?
+
+    func heights(level: Double, at date: Date, still: Bool) -> [Double] {
+        if still {
+            return bars.indices.map { WaveformLevel.barTarget(index: $0, level: level, time: 0) }
+        }
+        let elapsed = lastDate.map { date.timeIntervalSince($0) } ?? 0
+        lastDate = date
+        let time = date.timeIntervalSinceReferenceDate
+        for index in bars.indices {
+            bars[index].advance(toward: WaveformLevel.barTarget(index: index, level: level, time: time), by: elapsed)
+        }
+        return bars.map(\.height)
+    }
+}
+
+private struct FlowingWaveform: View {
+    let level: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var smoother = LevelSmoother()
+
+    var body: some View {
+        // Keeps ticking through silence so the line can ease flat.
+        TimelineView(.animation(paused: reduceMotion)) { tick in
+            let amplitude = reduceMotion ? level : smoother.value(toward: level, at: tick.date)
+            let time = reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                // The second, fainter line travels the other way.
+                for (scale, opacity, speed) in [(1.0, 1.0, 9.0), (0.55, 0.35, -6.0)] {
+                    var line = Path()
+                    for x in 0...Int(size.width) {
+                        let envelope = pow(sin(.pi * Double(x) / size.width), 2)
+                        let wave = sin(Double(x) * 0.24 - time * speed)
+                        let point = CGPoint(x: Double(x), y: size.height / 2 + wave * 9 * amplitude * scale * envelope)
+                        if x == 0 { line.move(to: point) } else { line.addLine(to: point) }
+                    }
+                    context.opacity = opacity
+                    context.stroke(line, with: .foreground, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                }
+            }
+            .frame(width: 56, height: 24)
+        }
+    }
+}
+
+/// Eases the meter between audio updates: quick to rise, slower to fall.
+private final class LevelSmoother {
+    private var current = 0.0
+    private var lastDate: Date?
+
+    func value(toward level: Double, at date: Date) -> Double {
+        let elapsed = min(lastDate.map { date.timeIntervalSince($0) } ?? 0, 0.05)
+        lastDate = date
+        current += (level - current) * min(1, max(0, elapsed) * (level > current ? 28 : 14))
+        return current
     }
 }

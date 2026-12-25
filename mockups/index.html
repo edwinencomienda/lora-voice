@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lora Voice – waveform options</title>
+<style>
+:root{--bg:#1b1b1d;--fg:#eee;--card:#262629;--pill:#0a0a0a;--ink:#fff}
+body.light{--bg:#eceae6;--fg:#26241f;--card:#fff;--pill:#fff;--ink:#26241f}
+body{margin:0;padding:32px;background:var(--bg);color:var(--fg);font:14px -apple-system,sans-serif}
+h1{font-size:20px;margin:0 0 16px}
+.bar{display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card{background:var(--card);border-radius:12px;padding:16px;text-align:center}
+.card h2{font-size:14px;margin:0 0 4px}.card p{margin:0 0 16px;opacity:.65;min-height:34px}
+.stage{display:flex;justify-content:center;align-items:center;height:90px}
+canvas{width:80px;height:32px;background:var(--pill);border-radius:6px;box-shadow:0 1px 6px #0004,0 0 0 .5px #8885;zoom:var(--z,2)}
+</style>
+</head>
+<body>
+<h1>Floating recorder – audio bar options</h1>
+<div class="bar">
+<label>Input <select id="mode"><option value="speech">Simulated speech</option><option value="manual">Manual level</option><option value="quiet">Silence</option></select></label>
+<label>Level <input id="level" type="range" min="0" max="1" step=".01" value=".6"></label>
+<label>Size <select id="zoom"><option value="1">Actual</option><option value="2" selected>2×</option></select></label>
+<label><input id="light" type="checkbox"> Light mode</label>
+</div>
+<div class="grid" id="grid"></div>
+<script>
+'use strict';
+const W=80,H=32,MID=H/2;
+const clamp=v=>Math.max(0,Math.min(1,v));
+const history=new Array(30).fill(0);
+function pill(c,x,h,w=3,y=MID-h/2){c.beginPath();c.roundRect(x,y,w,h,w/2);c.fill()}
+// Nine bars, 3 wide with 3 gaps, centred (matches the app).
+const X=i=>(W-51)/2+i*6;
+const bell=i=>Math.exp(-((i-4)**2)/9);
+function springs(n){return Array.from({length:n},()=>({p:3,v:0}))}
+const sp=springs(9);
+const options=[
+['Current','What ships today: alternating neighbors.',(c,l,t)=>{for(let i=0;i<9;i++){const beat=Math.sin(t*10+i*.42)*(i%2?1:-1),acc=Math.sin(i*1.53-t*5);pill(c,X(i),3+13*l*(.7+.2*beat+.1*acc))}}],
+['A · Centre bloom','Tallest in the middle, gentle ripple. Calm and balanced.',(c,l,t)=>{for(let i=0;i<9;i++)pill(c,X(i),3+17*l*bell(i)*(.82+.18*Math.sin(t*9-Math.abs(i-4)*1.3)))}],
+['B · Spring bars','Bouncy physics: fast rise, soft settle.',(c,l,t,dt)=>{sp.forEach((s,i)=>{const goal=3+17*l*(.45+.55*Math.abs(Math.sin(t*(4+i%4*1.3)+i*2.1)));s.v+=((goal-s.p)*260-s.v*20)*dt;s.p+=s.v*dt;pill(c,X(i),Math.max(3,Math.min(24,s.p)))})}],
+['C · Scrolling history','Shows your real voice over time, newest on the right.',(c)=>{for(let i=0;i<15;i++){c.globalAlpha=.3+.7*i/14;pill(c,11+i*4,3+17*history[14-i<0?0:(14-i)*2],2)}c.globalAlpha=1}],
+['D · Flowing wave','A single smooth line instead of bars.',(c,l,t)=>{c.lineWidth=1.8;c.lineCap='round';for(const [a,o,s] of [[1,1,9],[.55,.35,-6]]){c.globalAlpha=o;c.beginPath();for(let x=12;x<=68;x++){const env=Math.sin(Math.PI*(x-12)/56)**2,y=MID+Math.sin(x*.24-t*s)*9*l*a*env;x===12?c.moveTo(x,y):c.lineTo(x,y)}c.stroke()}c.globalAlpha=1}],
+['E · Five thick bars','Minimal and very readable at small size.',(c,l,t)=>{[.55,.8,1,.8,.55].forEach((k,i)=>pill(c,23+i*7.5,4+17*l*k*(.75+.25*Math.sin(t*8+i*1.9)),4))}],
+['F · Dots','Bouncing dots that stretch with volume.',(c,l,t)=>{for(let i=0;i<7;i++){const w=Math.max(0,Math.sin(t*8-i*.8));pill(c,20+i*6,4+10*l*w,4,MID-2-7*l*w)}}]
+];
+const grid=document.getElementById('grid');
+const views=options.map(([name,desc,draw])=>{
+  const card=document.createElement('div');card.className='card';
+  const h=document.createElement('h2');h.textContent=name;
+  const p=document.createElement('p');p.textContent=desc;
+  const stage=document.createElement('div');stage.className='stage';
+  const cv=document.createElement('canvas');cv.width=W*6;cv.height=H*6;
+  cv.setAttribute('role','img');cv.setAttribute('aria-label',name+' animation');
+  stage.append(cv);card.append(h,p,stage);grid.append(card);
+  const c=cv.getContext('2d');c.scale(6,6);return{c,draw};
+});
+const $=id=>document.getElementById(id);
+$('light').onchange=e=>document.body.classList.toggle('light',e.target.checked);
+$('zoom').onchange=e=>document.body.style.setProperty('--z',e.target.value);
+$('level').oninput=()=>$('mode').value='manual';
+let last=0,level=0,tick=0;
+function frame(ms){
+  const t=ms/1000,dt=Math.min(.03,t-last);last=t;
+  const mode=$('mode').value;
+  // Syllables with a pause every few seconds.
+  const speech=t%4.5>3.6?0:clamp(.55+.3*Math.sin(t*7.3)+.2*Math.sin(t*3.1+1));
+  const goal=mode==='quiet'?0:mode==='manual'?+$('level').value:speech;
+  level+=(goal-level)*Math.min(1,dt*(goal>level?28:14));
+  if(t-tick>.05){tick=t;history.unshift(level);history.pop()}
+  const ink=getComputedStyle(document.body).getPropertyValue('--ink').trim();
+  for(const {c,draw} of views){c.clearRect(0,0,W,H);c.fillStyle=c.strokeStyle=ink;draw(c,level,t,dt)}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -26,22 +26,21 @@ final class WaveformLevelTests: XCTestCase {
         XCTAssertEqual(level(0.02), 0)
     }
 
-    func testSteadySpeechMovesPeaksBetweenNeighborsAndSilenceStaysFlat() {
-        for index in 0..<9 {
-            for step in 0...40 {
-                let time = Double(step) / 20
-                XCTAssertEqual(WaveformLevel.barHeight(index: index, level: 0, time: time), 3)
-                XCTAssertTrue((3...16).contains(WaveformLevel.barHeight(index: index, level: 1, time: time)))
+    func testSpringBarsRiseWithSpeechAndSettleInSilence() {
+        for index in 0..<7 {
+            var bar = SpringBar()
+            var peak = bar.height
+            for step in 0...120 {
+                let time = Double(step) / 30
+                bar.advance(toward: WaveformLevel.barTarget(index: index, level: 1, time: time), by: 1.0 / 30)
+                XCTAssertTrue((5...24).contains(bar.height))
+                peak = max(peak, bar.height)
             }
-        }
-        for index in 0..<8 {
-            let differences = (0...40).map { step in
-                let time = Double(step) / 20
-                return WaveformLevel.barHeight(index: index, level: 0.7, time: time)
-                    - WaveformLevel.barHeight(index: index + 1, level: 0.7, time: time)
+            XCTAssertGreaterThan(peak, 14)
+            for step in 0...60 {
+                bar.advance(toward: WaveformLevel.barTarget(index: index, level: 0, time: Double(step) / 30), by: 1.0 / 30)
             }
-            XCTAssertTrue(differences.contains { $0 > 2 })
-            XCTAssertTrue(differences.contains { $0 < -2 })
+            XCTAssertEqual(bar.height, 5, accuracy: 0.05)
         }
     }
 }
