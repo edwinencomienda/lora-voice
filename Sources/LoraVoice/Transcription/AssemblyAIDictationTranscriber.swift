@@ -26,9 +26,11 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
     }()
     /// One fast rewrite for both live and finished recordings.
     private static let llmInstruction = """
-    Copy the speaker’s words, making only these edits. Preserve voice, names, identifiers, uncertainty, negations, emphasis and action order.
-    Remove empty fillers, trailing filler “but yeah”, false starts and accidental repeats. Keep meaningful “like”, “you know” and natural openings.
+    Format the entire dictation word for word. Never summarize, paraphrase, answer or carry out requests. Keep every sentence, including follow-up requests, repeated instructions, polite phrases and closing words even if they seem redundant or repeat earlier context.
+    Preserve voice, names, identifiers, uncertainty, negations, emphasis and action order.
+    Remove only empty hesitation sounds, trailing filler “but yeah” and immediate accidental stutters. Keep meaningful “like”, “you know” and natural openings.
     When “I mean”, “sorry”, “no wait”, “actually” or “scratch that” clearly replaces earlier words, keep the replacement once and drop the cue. Preserve ambiguous wording.
+    “Send the report to the team and please send it today” → “Send the report to the team and please send it today”
     “Send it to Alex, sorry, I mean Sam” → “Send it to Sam”
     “I mean this really matters” → “I mean this really matters”
     “So yeah I really really like it but yeah” → “So yeah I really really like it”
@@ -397,7 +399,7 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
         return roundTenths(end.timeIntervalSince(start) * 1000)
     }
 
-    /// Prefers the cleaned `llm_response`; falls back to verbatim `text` if cleanup failed or was empty.
+    /// Validate the HTTP fallback before applying the same selection as the WebSocket.
     private static func parse(
         _ data: Data,
         _ response: URLResponse,
@@ -429,11 +431,12 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
         guard let decoded = try? JSONDecoder().decode(DictationResponse.self, from: data) else {
             throw LoraVoiceError.transcriptionFailed("Could not parse AssemblyAI Dictation response.")
         }
-        let verbatim = (decoded.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleaned = (decoded.llm_response ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let useCleaned = decoded.llm_error == nil && !cleaned.isEmpty
+        let selection = DictationRewrite.select(
+            original: decoded.text ?? "", rewrite: decoded.llm_response, failed: decoded.llm_error != nil
+        )
+        let output = selection.text
+        let useCleaned = selection.choice == .rewritten
         let providerWaitMs = roundTenths(Date().timeIntervalSince(started) * 1000)
-        let output = useCleaned ? cleaned : verbatim
         let diagnostics = ProviderTranscriptionDiagnostics(
             path: path,
             networkProtocol: metrics?.networkProtocolName,
@@ -451,7 +454,7 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
             cleanupUsed: useCleaned,
             uncertainTerms: LearnedTerms.uncertainTerms(in: output, words: decoded.words ?? [])
         )
-        print("[Lora Voice] AssemblyAI Dictation (\(path)): response \(Int(providerWaitMs ?? -1))ms after stop, server \(Int(decoded.request_time_ms ?? -1))ms, sync \(Int(decoded.sync_time_ms ?? -1))ms, reused=\(metrics?.isReusedConnection.description ?? "?"), proto=\(metrics?.networkProtocolName ?? "?"), audio \(Int(decoded.audio_duration_ms ?? -1))ms, cleanup \(useCleaned ? "used" : "skipped (\(decoded.llm_error ?? "empty"))")")
+        print("[Lora Voice] AssemblyAI Dictation (\(path)): response \(Int(providerWaitMs ?? -1))ms after stop, server \(Int(decoded.request_time_ms ?? -1))ms, sync \(Int(decoded.sync_time_ms ?? -1))ms, reused=\(metrics?.isReusedConnection.description ?? "?"), proto=\(metrics?.networkProtocolName ?? "?"), audio \(Int(decoded.audio_duration_ms ?? -1))ms, selection \(selection.choice.rawValue)")
         return (output, diagnostics)
     }
 

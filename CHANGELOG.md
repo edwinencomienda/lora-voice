@@ -39,6 +39,7 @@ for how releases are made.
 
 ### Fixed
 
+- Keep the original AssemblyAI transcript when a fast rewrite drops a substantial phrase or shortens the message excessively.
 - Short captions fit their text with equal side padding, including after a longer draft is corrected.
 - Live preview text stays visible during rapid updates instead of flashing between revisions.
 - Dictation now catches more accidental repeats, trailing fillers and explicit corrections to days and times.

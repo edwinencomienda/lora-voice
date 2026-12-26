@@ -212,6 +212,13 @@ for up to 20 minutes, including when preview is off. If preview stops, the
 recording can still finish normally. If the socket fails or returns no text,
 Lora Voice retries the complete recording as a WAV over HTTPS.
 
+Lora Voice compares AssemblyAI’s fast rewrite with the original transcript from
+the same response. If four consecutive words are missing, or at least four words
+and a quarter of the transcript are missing overall, it uses the original before
+local cleanup. The check allows for punctuation, common hesitation sounds and
+spoken list numbers. This can preserve extra disfluencies. It cannot recover words
+missing from the original recognition result.
+
 The request includes your vocabulary and learned words (`keyterms_prompt`), your topic
 and optional text before the cursor (`stt_prompt`), and a formatting instruction
 (`llm_instruction`). With nearby text enabled, the live request sends recent dictations
