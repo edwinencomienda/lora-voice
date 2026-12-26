@@ -21,6 +21,8 @@ struct ProviderTranscriptionDiagnostics: Codable, Equatable, Sendable {
     let serverSyncMs: Double?
     let serverAuthMs: Double?
     let cleanupUsed: Bool?
+    /// Low-confidence words also present in the returned text. Older records have none.
+    let uncertainTerms: Set<String>?
 }
 
 /// End-to-end per-stage timing breakdown for diagnosing dictation latency.

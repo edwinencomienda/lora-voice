@@ -1,5 +1,10 @@
 import Foundation
 
+public struct RecognitionWord: Decodable {
+    public let text: String?
+    public let confidence: Double?
+}
+
 /// Uncommon words learned from History (names, products, jargon), sent to the speech engines as
 /// key terms alongside the vocabulary so the next dictation recognizes them.
 ///
@@ -28,6 +33,20 @@ public enum LearnedTerms {
         return cache.extract(from: texts, excluding: excluding, isKnownWord: isKnownWord)
     }
 
+    /// Confidence applies to recognized words, not positions in the rewritten text.
+    /// Do not persist words removed by the rewrite or treat missing scores as failures.
+    public static func uncertainTerms(in output: String, words recognized: [RecognitionWord]) -> Set<String> {
+        var uncertain = Set<String>()
+        for word in recognized {
+            guard let score = word.confidence, score < 0.8, let text = word.text else { continue }
+            for (term, _) in words(in: text) where (minLength...maxLength).contains(term.count) {
+                uncertain.insert(term.lowercased())
+            }
+        }
+        guard !uncertain.isEmpty else { return [] }
+        return uncertain.intersection(words(in: output).map { $0.0.lowercased() })
+    }
+
     private struct Analysis {
         var mentions = Set<String>()
         var candidates: [String] = []
@@ -42,7 +61,7 @@ public enum LearnedTerms {
 
         public init() {}
 
-        public mutating func extract(from texts: [String], excluding: [String], isKnownWord: (String) -> Bool) -> [String] {
+        public mutating func extract(from texts: [String], uncertain: [Set<String>] = [], excluding: [String], isKnownWord: (String) -> Bool) -> [String] {
             var next: [Data: Analysis] = [:]
             var knownCache: [String: Bool] = [:]
             func known(_ word: String) -> Bool {
@@ -52,7 +71,7 @@ public enum LearnedTerms {
                 return result
             }
 
-            let analyses = texts.map { text -> Analysis in
+            var analyses = texts.map { text -> Analysis in
                 let key = Data(text.utf8)
                 if let existing = next[key] { return existing }
                 if let cached = entries[key] {
@@ -70,6 +89,11 @@ public enum LearnedTerms {
                 return analysis
             }
             entries = next
+            // Apply per-recording scores after the text cache: identical text can have different scores.
+            for (index, blocked) in uncertain.prefix(analyses.count).enumerated() where !blocked.isEmpty {
+                analyses[index].mentions.subtract(blocked)
+                analyses[index].candidates.removeAll { blocked.contains($0.lowercased()) }
+            }
             return rank(analyses, excluding: excluding)
         }
     }

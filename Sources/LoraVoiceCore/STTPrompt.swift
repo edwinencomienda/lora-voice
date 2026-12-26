@@ -41,6 +41,17 @@ public enum STTPrompt {
 
     /// The prompt to send, or nil when there's nothing (the field is then left out of the request).
     public static func text(for context: DictationContext) -> String? {
+        let fields = split(for: context)
+        return nonEmpty((fields.description + fields.turns + fields.prior).joined(separator: separator))
+    }
+
+    /// Use the same redaction, deduplication and shared budget for both transports.
+    public static func socketFields(for context: DictationContext) -> (prompt: String?, turns: [String]) {
+        let fields = split(for: context)
+        return (nonEmpty((fields.description + fields.prior).joined(separator: separator)), fields.turns)
+    }
+
+    private static func split(for context: DictationContext) -> (description: [String], turns: [String], prior: [String]) {
         // Secrets (API keys, passwords, card numbers…) never leave the Mac in the hint.
         let context = redacted(context)
         let prior = context.textBeforeCursor.flatMap(nonEmpty).map { suffix($0, scalars: maxTextBeforeCursor) }
@@ -67,9 +78,7 @@ public enum STTPrompt {
             remaining -= entryCost
         }
 
-        let parts = [fittedDescription].compactMap { $0 } + recent + [prior].compactMap { $0 }
-        let joined = parts.joined(separator: separator)
-        return joined.isEmpty ? nil : joined
+        return ([fittedDescription].compactMap { $0 }, recent, [prior].compactMap { $0 })
     }
 
     /// The context with `SecretRedactor` applied to every part. Logs only how many were removed.

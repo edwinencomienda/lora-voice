@@ -139,6 +139,17 @@ that spring up with your voice and settle softly into dots. Both switch to a spi
 while your dictation is processed. The display threshold only affects the animation.
 Hover over the animation to see the microphone name. Drag the recorder to move it.
 
+Turn on **Settings → Appearance → Live transcription preview** to see the latest
+two lines of draft text above the recorder. The caption shares the recorder’s colors
+and keeps text visible as each revision arrives. Short captions are centered,
+while wrapped text stays left-aligned. The bubble fits the current phrase with
+equal side padding. New words fade in while existing words stay visible.
+macOS Reduce Motion disables these animations. The caption follows the recorder,
+moves below it near the top edge, and lets clicks pass through. It disappears
+when you stop or cancel. Only the final result goes to paste and History. Preview
+is off by default because [AssemblyAI bills separately for preview session time](https://www.assemblyai.com/docs/dictation/live-preview).
+Changes to this switch apply to the next recording.
+
 The default shortcut is **⌥Space**. Lora Voice lives in the menu bar as its logo, a circle with
 an L cut out of it. The icon turns purple while you're recording. The menu also has **Paste Last
 Transcript**, the microphone picker, sound effects, and Start at Login.
@@ -165,7 +176,7 @@ Settings save as you change them. Open them from the menu bar icon → **Setting
 | **Shortcuts** | Add, change, or remove shortcuts and choose Toggle, Hold, or Auto |
 | **Microphone** | System default or a priority list, input boost, auto gain, and keeping the mic warm |
 | **Sound** | Recording sounds (Sound 1, Sound 2, Lora Keys or Lora Felt) and volume, and what happens to other apps' audio while you dictate |
-| **Appearance** | Light/Dark theme, the recording animation (spring bars or flowing wave), whether the recording indicator follows your cursor, and the always-on mini recorder |
+| **Appearance** | Light/Dark theme, the recording animation (spring bars or flowing wave), live transcription preview, whether the recording indicator follows your cursor, and the always-on mini recorder |
 | **Advanced** | Start at Login, recording tail, update checks, permission status, and the recordings folder |
 
 **Lora Felt** is the default. Existing sound selections are preserved.
@@ -196,11 +207,17 @@ Shortcut → indicator + mic capture → audio streamed to AssemblyAI while you 
         → stop → AssemblyAI returns formatted text → light local cleanup → paste
 ```
 
-Lora Voice sends each recording to AssemblyAI's live dictation endpoint as one streamed
-upload. The request includes your vocabulary and learned words (`keyterms_prompt`), a hint
-(`stt_prompt`) made of your topic plus, when enabled, up to 1,000 characters before your cursor
-and your last few dictations, and a formatting instruction (`llm_instruction`). Both live
-and finished recordings use `rewrite_mode: fast`. For a single chat thought of up to
+Lora Voice streams mono 16 kHz PCM over a US AssemblyAI Dictation WebSocket
+for up to 20 minutes, including when preview is off. If preview stops, the
+recording can still finish normally. If the socket fails or returns no text,
+Lora Voice retries the complete recording as a WAV over HTTPS.
+
+The request includes your vocabulary and learned words (`keyterms_prompt`), your topic
+and optional text before the cursor (`stt_prompt`), and a formatting instruction
+(`llm_instruction`). With nearby text enabled, the live request sends recent dictations
+as separate turns (`conversation_context`). The HTTP fallback includes those turns in
+`stt_prompt`. Topic and vocabulary edits during a recording update the hints for
+subsequent speech. Both paths use `rewrite_mode: fast`. For a single chat thought of up to
 10 words, the prompt asks AssemblyAI to skip commas and periods while keeping question
 marks, as in “Hello sir how are you today?” For single-line replies of up to
 10 words, Lora Voice also removes commas around common greetings, reactions and
@@ -232,7 +249,9 @@ Lora Voice restores your clipboard afterwards.
 
 Learned words are names and terms (mixed case like "FAXedge", or capitalized mid-sentence and
 unknown to the spell checker) that appear in at least two dictations. They only help recognition;
-they never rewrite your text.
+they never rewrite your text. A word scored below 80% confidence by AssemblyAI
+doesn't count toward learning for that recording if its spelling remains in the
+returned text. Missing scores and older history keep the previous behavior.
 
 Recordings are limited to 20 minutes per dictation, which is AssemblyAI's limit. Dictation
 is English-only for now.

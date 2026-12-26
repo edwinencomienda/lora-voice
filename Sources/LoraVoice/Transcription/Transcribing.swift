@@ -17,7 +17,7 @@ protocol Transcribing: AnyObject {
     var isReady: Bool { get }
     func prewarm() async throws
     func transcribe(_ audio: RecordedAudio) async throws -> String
-    func stop()
+    @MainActor func stop()
 
     // MARK: - Live upload (optional)
     //

@@ -446,7 +446,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         recordingStatus.microphoneName = ""
         recordingStatus.targetAppName = ""
         recordingStatus.targetAppBundleID = ""
-        recordingStatus.supportsLiveTranscript = transcriber.supportsLiveStreaming && transcriber.isReady
         recordingStatus.beginRecordingRun()
 
         indicator.show()
@@ -518,8 +517,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let sampleRate = recorder.sampleRate
 
         // Show the streamed transcript live in the recording window as the user speaks.
+        let generation = liveStartGeneration
         transcriber.setLiveTranscriptHandler { [weak self] text in
-            self?.recordingStatus.liveTranscript = text
+            guard let self, generation == self.liveStartGeneration else { return }
+            self.indicator.showCaption(text)
         }
 
         // With nearby text on, the request's config must wait for the Accessibility read (up to
@@ -545,7 +546,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 }
             } catch {
                 recorder.endLiveSampleDelivery()
-                recordingStatus.supportsLiveTranscript = false
                 print("[Lora Voice] Live transcription unavailable: \(error.localizedDescription)")
                 return
             }
@@ -565,11 +565,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         liveAudioDrain = audioDrain
         recorder.beginLiveSampleDelivery { samples in audioDrain.yield(samples) }
 
-        let generation = liveStartGeneration
         Task { @MainActor in
             do {
                 if waitsForContext {
-                    transcriber.dictationContext = await dictationContext()
+                    let context = await dictationContext()
+                    guard generation == liveStartGeneration, transcriber === self.transcriber else { return }
+                    transcriber.dictationContext = context
                 }
                 try await transcriber.beginLiveTranscription()
                 // Recording may have stopped during the async begin — don't attach late, but DO
@@ -597,7 +598,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 recorder.endLiveSampleDelivery()
                 audioDrain.cancel()
                 if self.liveAudioDrain === audioDrain { self.liveAudioDrain = nil }
-                recordingStatus.supportsLiveTranscript = false
                 print("[Lora Voice] Live transcription unavailable: \(error.localizedDescription)")
             }
         }
@@ -608,6 +608,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // latency — including the recording tail and the recorder teardown that happen
         // before transcription even starts, not just the transcribe→paste window.
         let stopRequestedAt = Date()
+        indicator.showCaption("")
         let tailStart = ContinuousClock.now
         let micStartMs = lastMicStartMs
         let micStartPath = lastMicStartPath

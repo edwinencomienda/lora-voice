@@ -12,6 +12,19 @@ import SwiftUI
 @MainActor
 final class RecordingIndicatorWindow: NSObject, NSWindowDelegate {
     private let window: NSPanel
+    private let caption = LiveCaptionPanel()
+
+    private var pillFrame: NSRect {
+        NSRect(x: window.frame.midX - pillSize.width / 2,
+               y: window.frame.maxY - RecordingIndicatorView.shadowMargin - pillSize.height,
+               width: pillSize.width, height: pillSize.height)
+    }
+
+    func showCaption(_ text: String) {
+        guard let screen = window.screen ?? NSScreen.main else { return }
+        caption.display(text, above: pillFrame, on: screen)
+    }
+
     private let contentView: DraggableHostingView<RecordingIndicatorView>
     private let settings = AppSettings.shared
     private let status: RecordingStatus
@@ -76,6 +89,7 @@ final class RecordingIndicatorWindow: NSObject, NSWindowDelegate {
     private func syncSystemAppearance() {
         let dark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        caption.appearance = window.appearance
     }
 
     func show() {
@@ -118,6 +132,7 @@ final class RecordingIndicatorWindow: NSObject, NSWindowDelegate {
     }
 
     func hide() {
+        showCaption("")
         // Always-on mode: don't fade the window out — collapse back to the idle pill and keep it
         // visible. Setting the phase to idle makes the view animate the pill back down.
         if settings.alwaysShowMiniRecorder {
@@ -198,6 +213,9 @@ final class RecordingIndicatorWindow: NSObject, NSWindowDelegate {
     func windowDidMove(_ notification: Notification) {
         guard notification.object as? NSWindow == window else {
             return
+        }
+        if caption.isVisible, let screen = window.screen {
+            caption.position(above: pillFrame, on: screen)
         }
         guard !isAnimatingEntrance else {
             return

@@ -112,6 +112,14 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    var livePreview: Bool {
+        get { PreferencesStore.shared.bool(forKey: "livePreview") }
+        set {
+            objectWillChange.send()
+            PreferencesStore.shared.set(newValue, forKey: "livePreview")
+        }
+    }
+
     var waveformStyle: WaveformStyle {
         get {
             PreferencesStore.shared.string(forKey: waveformStyleKey).flatMap(WaveformStyle.init) ?? .flowingWave
@@ -689,6 +697,7 @@ final class AppSettings: ObservableObject {
         if let learnedTermsCache { return learnedTermsCache }
         let terms = learnedTermAnalysis.extract(
             from: transcriptHistory.map(\.transcript),
+            uncertain: transcriptHistory.map { $0.diagnostics?.provider?.uncertainTerms ?? [] },
             excluding: vocabulary + removedLearnedTerms,
             isKnownWord: NameAwareCase.isKnownWord
         )

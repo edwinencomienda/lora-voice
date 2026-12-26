@@ -5,7 +5,6 @@ struct RecordingIndicatorView: View {
     @ObservedObject var status: RecordingStatus
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
     var onSizeChange: ((CGSize) -> Void)?
 
@@ -22,20 +21,9 @@ struct RecordingIndicatorView: View {
     }
 
     var body: some View {
-        let charcoal = Color(red: 0.15, green: 0.14, blue: 0.13)
-        let dark = colorScheme == .dark
-        let panel = RoundedRectangle(cornerRadius: 6, style: .continuous)
         content
-            .foregroundStyle(dark ? Color.white : charcoal)
             .frame(width: currentSize.width, height: currentSize.height)
-            .background {
-                panel.fill(dark ? Color(white: 0.04) : Color.white)
-                    .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
-            }
-            .overlay {
-                panel.strokeBorder(dark ? Color.white.opacity(0.22) : Color.black.opacity(0.10), lineWidth: dark ? 1 : 0.5)
-                    .allowsHitTesting(false)
-            }
+            .modifier(RecorderSurface())
             .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: currentSize)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(indicatorAccessibilityLabel)

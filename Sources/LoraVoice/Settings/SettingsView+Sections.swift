@@ -625,6 +625,11 @@ extension SettingsView {
                 }
                 .pickerStyle(.segmented)
 
+                Toggle(isOn: binding(\.livePreview)) {
+                    Text("Live transcription preview")
+                    Text("Show draft text above the recorder while you speak. AssemblyAI charges extra for preview time.")
+                }
+
                 Toggle(isOn: binding(\.recordingIndicatorFollowsCursor)) {
                     Text("Follow cursor")
                     Text("Show the indicator just above your cursor each time you record.")

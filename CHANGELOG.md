@@ -9,6 +9,7 @@ for how releases are made.
 
 ### Added
 
+- Show an optional two-line draft above the recorder in Settings → Appearance. Preview is off by default and incurs an extra AssemblyAI charge.
 - Choose a flowing wave (the default) or spring bars for the recorder in Settings → Appearance.
 - Added Lora Keys, an original set of five synthesized mechanical key sounds in Settings → Sound.
 - Lora Felt is the default recording sound for new installs. Existing sound selections are preserved.
@@ -19,6 +20,9 @@ for how releases are made.
 
 ### Changed
 
+- Live captions now match the recorder’s background, text, border and shadow. The bubble follows the current phrase and only newly appended text fades in.
+- Stream dictations up to 20 minutes over WebSocket, with separate recent conversation turns, topic and vocabulary updates during recording, and a finished-audio fallback.
+- Simplified fast rewrite instructions for corrections and formatting. Automatic vocabulary learning now skips low-confidence mentions.
 - The floating recorder now shows a flowing wave by default instead of the nine-bar waveform.
 - The floating recorder now has a near-black background in Dark Mode, with a subtle light border so it stands out on dark windows.
 - Only the floating recorder’s outer panel casts a shadow in Light and Dark Mode.
@@ -35,6 +39,8 @@ for how releases are made.
 
 ### Fixed
 
+- Short captions fit their text with equal side padding, including after a longer draft is corrected.
+- Live preview text stays visible during rapid updates instead of flashing between revisions.
 - Dictation now catches more accidental repeats, trailing fillers and explicit corrections to days and times.
 - Explicit spoken lists such as “number one” and “number two” now get separate numbered lines when AssemblyAI leaves them in a paragraph.
 - Short replies like “Just let me know sir” now drop conversational commas even when AssemblyAI adds them.
