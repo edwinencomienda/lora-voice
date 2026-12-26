@@ -9,7 +9,7 @@ for how releases are made.
 
 ### Added
 
-- Choose spring bars or a flowing wave for the recorder in Settings → Appearance.
+- Choose a flowing wave (the default) or spring bars for the recorder in Settings → Appearance.
 - Added Lora Keys, an original set of five synthesized mechanical key sounds in Settings → Sound.
 - Lora Felt is the default recording sound for new installs. Existing sound selections are preserved.
 - History shows which provider handled each dictation. Hover over the provider to see the saved model name.
@@ -19,7 +19,7 @@ for how releases are made.
 
 ### Changed
 
-- The floating recorder now shows seven thicker, springy bars instead of the nine-bar waveform.
+- The floating recorder now shows a flowing wave by default instead of the nine-bar waveform.
 - The floating recorder now has a near-black background in Dark Mode, with a subtle light border so it stands out on dark windows.
 - Only the floating recorder’s outer panel casts a shadow in Light and Dark Mode.
 - The floating recorder follows macOS Light and Dark Mode independently of the app theme.

@@ -133,9 +133,9 @@ you used it. You can then delete `/Applications/LightWhisper.app`.
 
 The compact floating recorder (80 × 32 points) follows macOS appearance even when
 the app has a separate theme. It shows dark bars on white in Light Mode and white
-bars on near-black in Dark Mode. By default, seven thick bars spring up
-with your voice and settle softly into dots during quiet pauses. You can choose a flowing wave instead,
-which flattens into a line when you pause. Both switch to a spinner
+bars on near-black in Dark Mode. By default, a flowing wave moves with your voice
+and flattens into a line when you pause. You can choose spring bars instead: seven thick bars
+that spring up with your voice and settle softly into dots. Both switch to a spinner
 while your dictation is processed. The display threshold only affects the animation.
 Hover over the animation to see the microphone name. Drag the recorder to move it.
 

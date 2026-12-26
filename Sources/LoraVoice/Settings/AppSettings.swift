@@ -114,7 +114,7 @@ final class AppSettings: ObservableObject {
 
     var waveformStyle: WaveformStyle {
         get {
-            PreferencesStore.shared.string(forKey: waveformStyleKey).flatMap(WaveformStyle.init) ?? .springBars
+            PreferencesStore.shared.string(forKey: waveformStyleKey).flatMap(WaveformStyle.init) ?? .flowingWave
         }
         set {
             objectWillChange.send()
