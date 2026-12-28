@@ -69,6 +69,9 @@ public struct BasicTranscriptProcessor {
         #"(?i)\b(for example|I (?:think|want to|need to|mean)|we (?:need to|should)|can (?:you|we)|the|I|we|to|and)(?:,? \1\b)+(?= [\p{L}]|, )"#)
     private static let trailingFiller = try! NSRegularExpression(pattern:
         #"(?i)(?<=[\p{L}\d]),? but yeah(?=[.!]?$)"#)
+    // Require a comma before the aside so "Do you know" and "people you know" survive.
+    private static let youKnowAside = try! NSRegularExpression(pattern:
+        #"(?i), you know(?:,(?= \S)|(?=[.!](?: |$)|$))"#)
     private static let hesitationCluster = try! NSRegularExpression(pattern:
         #"(?i), I mean,? like, (?=[\p{L}])"#)
 
@@ -97,6 +100,7 @@ public struct BasicTranscriptProcessor {
                 line = replace(regex, in: line, with: "$1")
             }
         }
+        line = replace(youKnowAside, in: line, with: "")
         line = replace(phraseRestart, in: line, with: "$1")
         line = replace(hesitationCluster, in: line, with: " ")
         line = replace(repeatedLead, in: line, with: "$1")

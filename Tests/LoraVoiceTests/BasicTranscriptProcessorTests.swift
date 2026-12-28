@@ -19,6 +19,20 @@ final class BasicTranscriptProcessorTests: XCTestCase {
         }
     }
 
+    func testYouKnowAsides() {
+        for (input, expected) in [
+            ("I like it, you know.", "I like it"),
+            ("Add a, you know, filter", "Add a filter"),
+            ("Can we, you know, uh, move it?", "Can we move it?"),
+            ("It works, you know. Try it.", "It works. Try it."),
+            ("Do you know Sam?", "Do you know Sam?"),
+            ("Ask someone you know", "Ask someone you know"),
+            ("Keep “I like it, you know.”", "Keep “I like it, you know.”")
+        ] {
+            XCTAssertEqual(BasicTranscriptProcessor.clean(input), expected, input)
+        }
+    }
+
     func testKeepsTheCorrectedValue() {
         for (input, expected) in [
             ("Meet on Tuesday, no wait, Wednesday.", "Meet on Wednesday"),
