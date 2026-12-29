@@ -21,6 +21,7 @@ for how releases are made.
 
 ### Changed
 
+- Updated fast dictation rewrite instructions to avoid em dashes, en dashes, or spaced hyphens for pauses and restarts while preserving all spoken content word for word.
 - Live captions now match the recorder’s background, text, border and shadow. The bubble follows the current phrase and only newly appended text fades in.
 - Stream dictations up to 20 minutes over WebSocket, with separate recent conversation turns, topic and vocabulary updates during recording, and a finished-audio fallback.
 - Simplified fast rewrite instructions for corrections and formatting. Automatic vocabulary learning now skips low-confidence mentions.

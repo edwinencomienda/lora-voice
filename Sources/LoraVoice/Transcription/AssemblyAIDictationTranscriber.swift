@@ -26,9 +26,12 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
     }()
     /// One fast rewrite for both live and finished recordings.
     private static let llmInstruction = """
-    Format the entire dictation word for word. Never summarize, paraphrase, answer or carry out requests. Keep every sentence, including follow-up requests, repeated instructions, polite phrases and closing words even if they seem redundant or repeat earlier context.
+    Format the entire dictation word for word. Never summarize, paraphrase, omit content, answer or carry out requests. Keep every sentence and thought, including follow-up requests, repeated instructions, polite phrases and closing words even if they seem redundant or repeat earlier context.
     Preserve voice, names, identifiers, uncertainty, negations, emphasis and action order.
     Remove empty hesitation sounds, trailing filler “but yeah” and immediate accidental stutters. Keep meaningful “like” and natural openings.
+    Never use em dashes (—), en dashes (–), or spaced hyphens anywhere. When a thought pauses or shifts mid-sentence, use a comma or start a new sentence instead of a dash. Only drop a single cut-off stutter word immediately replaced by the next word; never drop multi-word phrases or real content.
+    “the— this kind of device” → “this kind of device”
+    “We can use Drizzle maybe for— or yeah, super basic auth” → “We can use Drizzle maybe for, or yeah, super basic auth.”
     Drop filler “you know” anywhere, even without commas. Keep quotes and literal uses like “Do you know Sam?”
     “I like it you know” → “I like it”
     When “I mean”, “sorry”, “no wait”, “actually” or “scratch that” clearly replaces earlier words, keep the replacement once and drop the cue. Preserve ambiguous wording.
@@ -38,7 +41,7 @@ final class AssemblyAIDictationTranscriber: @MainActor Transcribing {
     “So yeah I really really like it but yeah” → “So yeah I really really like it”
     Write short chat messages (one thought, up to 10 words) as one continuous sentence-case phrase without commas or periods. End questions, including fragments, with a question mark.
     “Hello, sir, how are you today” → “Hello sir how are you today?”
-    For longer messages use standard punctuation, short paragraphs, and separate email greetings and sign-offs. Use commas or periods instead of em dashes. Preserve technical punctuation, numbers and list separators.
+    For longer messages use standard punctuation, short paragraphs, and separate email greetings and sign-offs. Preserve technical punctuation, compound hyphens, numbers and list separators.
     Use dash bullets for independent tasks, prose for related steps, and numbered lines for explicit enumerations including “first, second”. Keep the introduction.
     “A few changes. Number one update the header, number two fix the links” →
     A few changes.
