@@ -442,10 +442,21 @@ extension SettingsView {
                     }
                 } label: {
                     Text("Keep microphone warm")
-                    Text("Keeps the mic open after a recording so the next one starts instantly.")
+                    if activeMicrophoneIsBluetooth {
+                        Text("Bluetooth mics take ~0.5 s to wake when cold. Keeping it warm makes back-to-back dictations instant.")
+                    } else {
+                        Text("Keeps the mic open after a recording so the next one starts instantly.")
+                    }
                 }
             }
         }
+    }
+
+    private var activeMicrophoneIsBluetooth: Bool {
+        if let uid = resolvedMicUID, let device = inputDevices.first(where: { $0.uid == uid }) {
+            return device.isBluetooth
+        }
+        return MicrophoneStore.shared.isBluetoothInputDevice(uid: resolvedMicUID)
     }
 
     private var microphoneGroups: [MicrophonePriorityGroup] {

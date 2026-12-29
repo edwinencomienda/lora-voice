@@ -9,6 +9,7 @@ for how releases are made.
 
 ### Added
 
+- Added a 1-minute option to Keep microphone warm in Settings → Microphone, with Bluetooth wake guidance when a Bluetooth mic is active.
 - Show an optional two-line draft above the recorder in Settings → Appearance. Preview is off by default and incurs an extra AssemblyAI charge.
 - Choose a flowing wave (the default) or spring bars for the recorder in Settings → Appearance.
 - Added Lora Keys, an original set of five synthesized mechanical key sounds in Settings → Sound.
@@ -38,6 +39,8 @@ for how releases are made.
 - Redesigned the website with a transparent logo, an illustration of a typist switching to voice, and interactive examples for Mail, Messages, and Notes.
 
 ### Fixed
+
+- Improved Bluetooth microphone startup and stop reliability: cold starts now begin capture off the main thread immediately, skip leading all-zero SCO wake frames instead of interrupting negotiation at 500 ms, and apply a 100 ms Bluetooth transport tail that tapers to 0 ms after a brief pause.
 
 - Remove filler “you know” from dictation while keeping literal uses such as “Do you know Sam?”
 - Keep the original AssemblyAI transcript when a fast rewrite drops a substantial phrase or shortens the message excessively.

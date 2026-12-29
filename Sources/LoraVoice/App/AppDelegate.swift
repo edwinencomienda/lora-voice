@@ -369,11 +369,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         prepareRecordingUIAndContext()
         let runID = recordingStatus.recordingRunID
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.isStartingRecording, self.recordingStatus.recordingRunID == runID else { return }
-            self.beginRecordingCapture(startedAt: startedAt, inputDeviceUID: self.microphoneStore.resolvedDeviceUID())
-            if self.recordingStatus.recordingRunID == runID, self.recordingStatus.phase == .recording {
-                self.updateRecordingTargetApp()
+        lastMicStartMs = nil
+        lastMicStartPath = nil
+        lastLiveStartMs = nil
+
+        // Kick off cold/prepared AudioQueue creation and start immediately off the main
+        // thread so Bluetooth SCO negotiation begins at t=0 concurrently with indicator UI.
+        let dispatched = recorder.startAuthorizedOffMainThread(
+            inputDeviceUID: inputDeviceUID,
+            startedAt: startedAt
+        ) { [weak self] result in
+            guard let self else { return }
+            guard self.isStartingRecording, self.recordingStatus.recordingRunID == runID else {
+                if case .success = result {
+                    self.recorder.cancel()
+                }
+                return
+            }
+            switch result {
+            case .success:
+                let elapsed = Double(DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000
+                self.lastMicStartMs = (elapsed * 10).rounded() / 10
+                self.lastMicStartPath = self.recorder.lastStartPath
+                print("[Lora Voice] Microphone capture started in \(Int(elapsed))ms after recording request")
+                self.startLiveTranscriptionIfPossible(recordingStartedAt: startedAt)
+                self.recordingStatus.microphoneName = self.microphoneStore.cachedDeviceName(forUID: inputDeviceUID)
+                self.outputVolume.prepareDuck()
+                self.inputVolume.boost()
+                self.soundEffects.playStart { [weak self] in
+                    self?.outputVolume.commitDuck()
+                }
+                self.isStartingRecording = false
+                if self.recordingStatus.recordingRunID == runID, self.recordingStatus.phase == .recording {
+                    self.updateRecordingTargetApp()
+                }
+            case .failure(let error):
+                self.isStartingRecording = false
+                self.handleRecordingStartFailure(error, hideIndicator: true)
+            }
+        }
+
+        if !dispatched {
+            beginRecordingCapture(startedAt: startedAt, inputDeviceUID: inputDeviceUID)
+            if recordingStatus.recordingRunID == runID, recordingStatus.phase == .recording {
+                updateRecordingTargetApp()
             }
         }
     }
@@ -384,7 +423,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         lastLiveStartMs = nil
         let startedImmediately: Bool
         do {
-            startedImmediately = try recorder.startIfAuthorized(inputDeviceUID: inputDeviceUID)
+            startedImmediately = try recorder.startIfAuthorized(inputDeviceUID: inputDeviceUID, startedAt: startedAt)
             let elapsed = Double(DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000
             if showAfterStart { prepareRecordingUIAndContext() }
             if startedImmediately {
@@ -630,7 +669,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
                 let tailSettingMs = appSettings.recordingTailMilliseconds
                 let waitMs = RecordingTail.waitMilliseconds(
-                    setting: tailSettingMs, trailingSilence: recorder.trailingSilenceMilliseconds
+                    setting: tailSettingMs,
+                    trailingSilence: recorder.trailingSilenceMilliseconds,
+                    isBluetooth: recorder.isCurrentCaptureBluetooth
                 )
                 if waitMs > 0 {
                     try await Task.sleep(until: tailStart + .milliseconds(waitMs), tolerance: .zero, clock: .continuous)
@@ -666,6 +707,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 if liveFlushTask != nil { await Task.yield() }
                 let recorderStopStart = Date()
                 let recording = try recorder.stop(keepWarmFor: appSettings.microphoneWarmDuration.timeInterval)
+                let captureDiagnostics = recorder.lastCaptureDiagnostics
                 let recorderStopMs = Self.roundTenths(Date().timeIntervalSince(recorderStopStart) * 1000)
                 try ensureProcessingOperationActive(operationID)
                 let fileURL = recording.fileURL
@@ -835,6 +877,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 let diagnostics = DictationDiagnostics(
                     micStartMs: micStartMs,
                     micStartPath: micStartPath,
+                    isBluetoothMic: captureDiagnostics?.isBluetooth,
+                    firstAudioMs: captureDiagnostics?.firstAudioMs,
+                    leadingZeroMs: captureDiagnostics?.leadingZeroMs,
+                    watchdogRebuilds: captureDiagnostics?.watchdogRebuilds,
                     liveStartMs: liveStartMs,
                     tailSettingMs: tailSettingMs,
                     tailActualMs: tailActualMs,

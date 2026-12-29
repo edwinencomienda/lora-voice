@@ -21,11 +21,20 @@ final class AudioRecorder {
         let inputDeviceUID: String?
     }
 
+    struct CaptureDiagnostics {
+        let isBluetooth: Bool
+        let firstAudioMs: Double?
+        let leadingZeroMs: Double
+        let watchdogRebuilds: Int
+    }
+
     private let status: RecordingStatus
     private(set) var isRecording = false
     private(set) var isCaptureSealed = false
     /// `"warm"`, `"prepared"`, or `"cold"` for the most recent `startCapture`.
     private(set) var lastStartPath = "cold"
+    private(set) var lastCaptureDiagnostics: CaptureDiagnostics?
+    var isCurrentCaptureBluetooth: Bool { monitoringBluetoothInput }
     private var currentFileURL: URL?
     private var cachedRecordingsDirectory: URL?
     private var queue: AudioQueueRef?
@@ -47,7 +56,15 @@ final class AudioRecorder {
     private var capturedBufferCount = 0
     private var capturedPeak: Float = 0
     private var capturedMaxRMS: Float = 0
+    private var captureRequestUptime: UInt64 = 0
+    private var firstAudioUptime: UInt64?
+    private var hasReceivedNonZeroAudio = false
+    private var leadingZeroSampleCount = 0
+    private var rawHasDetectedSpeech = false
+    private var rawTrailingSilenceSamples = 0
     private let maxCaptureRebuildAttempts = 4
+    private static let nonZeroSampleThreshold: Float = 1e-6
+    private static let rawSpeechRMSThreshold: Float = 0.008
     private static let usableSignalPeak: Float = 0.0001
     private static let usableSignalRMS: Float = 0.003
     /// Total idle warm ring buffer kept so we can measure ambient room noise before the hotkey.
@@ -156,10 +173,18 @@ final class AudioRecorder {
     /// fall back to the async `start` method. This keeps normal hotkey starts on the current
     /// call stack so the mic begins listening before any UI, sound, or volume work can delay it.
     @discardableResult
-    func startIfAuthorized(inputDeviceUID: String?) throws -> Bool {
+    func startIfAuthorized(inputDeviceUID: String?, startedAt: UInt64 = DispatchTime.now().uptimeNanoseconds) throws -> Bool {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
-            try startCapture(inputDeviceUID: inputDeviceUID)
+            let fileURL = try recordingsDirectory()
+                .appendingPathComponent("recording-\(Self.timestamp()).wav")
+            try startCapture(
+                inputDeviceUID: inputDeviceUID,
+                fileURL: fileURL,
+                isBluetoothInput: MicrophoneStore.shared.isBluetoothInputDevice(uid: inputDeviceUID),
+                autoGainEnabled: AppSettings.shared.autoGainEnabled,
+                startedAt: startedAt
+            )
             return true
         case .notDetermined:
             return false
@@ -170,24 +195,82 @@ final class AudioRecorder {
         }
     }
 
-    func start(inputDeviceUID: String?) async throws {
+    /// Starts a cold/prepared capture on `queueLifecycleQueue` when microphone permission is
+    /// already granted, allowing the caller to show the recording indicator on the main thread
+    /// concurrently with `AudioQueueNewInput` / `AudioQueueStart` (which blocks ~50–80 ms on
+    /// Bluetooth mics). Returns `false` if permission is `.notDetermined`.
+    func startAuthorizedOffMainThread(
+        inputDeviceUID: String?,
+        startedAt: UInt64,
+        completion: @escaping @MainActor (Result<Void, Error>) -> Void
+    ) -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            let isBluetoothInput = MicrophoneStore.shared.isBluetoothInputDevice(uid: inputDeviceUID)
+            let autoGainEnabled = AppSettings.shared.autoGainEnabled
+            let fileURL: URL
+            do {
+                fileURL = try recordingsDirectory()
+                    .appendingPathComponent("recording-\(Self.timestamp()).wav")
+            } catch {
+                Task { @MainActor in completion(.failure(error)) }
+                return true
+            }
+            queueLifecycleQueue.async { [weak self] in
+                guard let self else { return }
+                do {
+                    try self.startCapture(
+                        inputDeviceUID: inputDeviceUID,
+                        fileURL: fileURL,
+                        isBluetoothInput: isBluetoothInput,
+                        autoGainEnabled: autoGainEnabled,
+                        startedAt: startedAt
+                    )
+                    Task { @MainActor in completion(.success(())) }
+                } catch {
+                    Task { @MainActor in completion(.failure(error)) }
+                }
+            }
+            return true
+        case .notDetermined:
+            return false
+        case .denied, .restricted:
+            Task { @MainActor in completion(.failure(LoraVoiceError.microphonePermissionDenied)) }
+            return true
+        @unknown default:
+            Task { @MainActor in completion(.failure(LoraVoiceError.microphonePermissionDenied)) }
+            return true
+        }
+    }
+
+    func start(inputDeviceUID: String?, startedAt: UInt64 = DispatchTime.now().uptimeNanoseconds) async throws {
         guard !isRecording else {
             return
         }
 
         try await requestMicrophoneAccessIfNeeded()
-        try startCapture(inputDeviceUID: inputDeviceUID)
+        let fileURL = try recordingsDirectory()
+            .appendingPathComponent("recording-\(Self.timestamp()).wav")
+        try startCapture(
+            inputDeviceUID: inputDeviceUID,
+            fileURL: fileURL,
+            isBluetoothInput: MicrophoneStore.shared.isBluetoothInputDevice(uid: inputDeviceUID),
+            autoGainEnabled: AppSettings.shared.autoGainEnabled,
+            startedAt: startedAt
+        )
     }
 
-    private func startCapture(inputDeviceUID: String?) throws {
+    private func startCapture(
+        inputDeviceUID: String?,
+        fileURL: URL,
+        isBluetoothInput: Bool,
+        autoGainEnabled: Bool,
+        startedAt: UInt64
+    ) throws {
         guard !isRecording else {
             return
         }
 
-        let fileURL = try recordingsDirectory()
-            .appendingPathComponent("recording-\(Self.timestamp()).wav")
-
-        let isBluetoothInput = MicrophoneStore.shared.isBluetoothInputDevice(uid: inputDeviceUID)
         if isBluetoothInput { disposePreparedQueue() }
         let warmQueue = consumeWarmQueue(inputDeviceUID: inputDeviceUID)
         let preparedQueue = warmQueue == nil && !isBluetoothInput ? consumePreparedQueue(inputDeviceUID: inputDeviceUID) : nil
@@ -199,7 +282,7 @@ final class AudioRecorder {
         // the warm pre-roll calibrates the room noise floor and primes the 80 Hz HPF; only the
         // newest 300 ms is prepended to the recording, processed frame-by-frame so there is no
         // discontinuity into the first live chunk.
-        autoGainEnabled = AppSettings.shared.autoGainEnabled
+        self.autoGainEnabled = autoGainEnabled
         audioConditioner.reset()
 
         audioLock.lock()
@@ -228,64 +311,82 @@ final class AudioRecorder {
         } else {
             preRoll = []
         }
+        let preRollHasSignal = preRoll.contains { abs($0) >= Self.nonZeroSampleThreshold }
         audioData = preRoll.withUnsafeBytes { Data($0) }
         pendingLiveSamples = preRoll
         isBufferingPendingLiveSamples = true
         capturedBufferCount = 0
         capturedPeak = 0
         capturedMaxRMS = 0
+        captureRequestUptime = startedAt
+        hasReceivedNonZeroAudio = preRollHasSignal
+        firstAudioUptime = preRollHasSignal ? startedAt : nil
+        leadingZeroSampleCount = 0
+        rawHasDetectedSpeech = false
+        rawTrailingSilenceSamples = 0
         currentFileURL = fileURL
         self.queue = queue
         activeInputDeviceUID = inputDeviceUID
         isRecording = true
         isCaptureSealed = false
         promotingWarmQueue = nil
-        audioLock.unlock()
         monitoringBluetoothInput = isBluetoothInput
+        captureSession += 1
+        let session = captureSession
+        captureRebuildAttempts = 0
+        audioLock.unlock()
 
         resetAudioLevel()
-        captureSession += 1
-        captureRebuildAttempts = 0
 
         if !queueAlreadyRunning {
             let startStatus = AudioQueueStart(queue, nil)
             if startStatus != noErr {
                 AudioQueueDispose(queue, true)
+                audioLock.lock()
                 self.queue = nil
+                audioLock.unlock()
 
                 guard preparedQueue != nil else {
+                    audioLock.lock()
                     isRecording = false
                     currentFileURL = nil
                     activeInputDeviceUID = nil
                     promotingWarmQueue = nil
+                    audioLock.unlock()
                     throw LoraVoiceError.audioQueueStartFailed(startStatus)
                 }
 
                 do {
                     queue = try makeQueue(inputDeviceUID: inputDeviceUID)
                 } catch {
+                    audioLock.lock()
                     isRecording = false
                     currentFileURL = nil
                     activeInputDeviceUID = nil
                     promotingWarmQueue = nil
+                    audioLock.unlock()
                     throw error
                 }
+                audioLock.lock()
                 self.queue = queue
+                audioLock.unlock()
 
                 let retryStatus = AudioQueueStart(queue, nil)
                 guard retryStatus == noErr else {
+                    audioLock.lock()
                     isRecording = false
                     self.queue = nil
                     currentFileURL = nil
                     activeInputDeviceUID = nil
                     promotingWarmQueue = nil
+                    audioLock.unlock()
                     AudioQueueDispose(queue, true)
                     throw LoraVoiceError.audioQueueStartFailed(retryStatus)
                 }
             }
         }
 
-        scheduleCaptureWatchdog(inputDeviceUID: inputDeviceUID)
+        scheduleCaptureWatchdog(session: session, inputDeviceUID: inputDeviceUID)
     }
 
     /// Starts ordered live delivery with any warm pre-roll and startup samples first. Installing
@@ -312,29 +413,39 @@ final class AudioRecorder {
     /// A prewarmed queue can be bound to an input device that has since changed, slept, or
     /// disconnected; `AudioQueueStart` then succeeds but no buffers ever arrive, so the
     /// recording is silent and the waveform never moves. Bluetooth inputs can also deliver
-    /// all-zero buffers while waking. If capture does not produce any real input shortly after
-    /// start, transparently rebuild a fresh queue once (bound to the current device). Do not
-    /// keep retrying based on speech energy — the user may simply be silent.
-    private func scheduleCaptureWatchdog(inputDeviceUID: String?) {
-        let session = captureSession
-        let delay = monitoringBluetoothInput ? 0.5 : 0.4
+    /// all-zero buffers for ~350–700 ms while HFP/SCO negotiates. If buffers are already
+    /// flowing on Bluetooth at 500 ms, wait a grace period (1.3 s total) before rebuilding so
+    /// we never tear down the queue mid-SCO-wake.
+    private func scheduleCaptureWatchdog(session: Int, inputDeviceUID: String?, isBluetoothWakeGraceCheck: Bool = false) {
+        let delay: TimeInterval
+        if isBluetoothWakeGraceCheck {
+            delay = 0.8
+        } else {
+            delay = monitoringBluetoothInput ? 0.5 : 0.4
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            self?.verifyCaptureStarted(session: session, inputDeviceUID: inputDeviceUID)
+            self?.verifyCaptureStarted(
+                session: session,
+                inputDeviceUID: inputDeviceUID,
+                isBluetoothWakeGraceCheck: isBluetoothWakeGraceCheck
+            )
         }
     }
 
-    private func verifyCaptureStarted(session: Int, inputDeviceUID: String?) {
-        guard isRecording, session == captureSession else {
-            return
-        }
-
+    private func verifyCaptureStarted(session: Int, inputDeviceUID: String?, isBluetoothWakeGraceCheck: Bool) {
         audioLock.lock()
+        let active = isRecording && session == captureSession
         let gotBuffers = capturedBufferCount > 0
         let peak = capturedPeak
         let maxRMS = capturedMaxRMS
+        let hasRealAudio = hasReceivedNonZeroAudio
         audioLock.unlock()
 
-        let gotInput = gotBuffers && (!monitoringBluetoothInput || peak >= Self.usableSignalPeak)
+        guard active else {
+            return
+        }
+
+        let gotInput = gotBuffers && (!monitoringBluetoothInput || (hasRealAudio && peak >= Self.usableSignalPeak))
         guard !gotInput else {
             if monitoringBluetoothInput {
                 NSLog("[Lora Voice] Bluetooth mic input ready (buffers=\(gotBuffers), peak=\(peak), rms=\(maxRMS))")
@@ -348,6 +459,15 @@ final class AudioRecorder {
             return
         }
 
+        // Bluetooth SCO commonly takes 350–700 ms to deliver the first non-zero frame even when
+        // CoreAudio callbacks are already running. Give it a single grace window instead of
+        // interrupting negotiation at 500 ms.
+        if monitoringBluetoothInput, gotBuffers, !isBluetoothWakeGraceCheck {
+            NSLog("[Lora Voice] Bluetooth mic negotiating SCO at 500ms (buffers=\(gotBuffers), peak=\(peak)) — waiting before rebuild")
+            scheduleCaptureWatchdog(session: session, inputDeviceUID: inputDeviceUID, isBluetoothWakeGraceCheck: true)
+            return
+        }
+
         let maxAttempts = monitoringBluetoothInput ? 1 : maxCaptureRebuildAttempts
         guard captureRebuildAttempts < maxAttempts else {
             NSLog("[Lora Voice] Still no mic input after \(maxAttempts) rebuild(s) — giving up (buffers=\(gotBuffers), peak=\(peak), rms=\(maxRMS))")
@@ -356,21 +476,28 @@ final class AudioRecorder {
         captureRebuildAttempts += 1
         NSLog("[Lora Voice] No mic input after startup delay (attempt \(captureRebuildAttempts), buffers=\(gotBuffers), peak=\(peak), rms=\(maxRMS)) — rebuilding capture queue")
 
-        if let queue {
-            AudioQueueStop(queue, true)
-            AudioQueueDispose(queue, true)
-        }
+        audioLock.lock()
+        let oldQueue = self.queue
         self.queue = nil
+        audioLock.unlock()
+        if let oldQueue {
+            AudioQueueStop(oldQueue, true)
+            AudioQueueDispose(oldQueue, true)
+        }
         // Drop any stale prewarmed queue so we don't reuse a dead one.
         disposePreparedQueue()
 
         do {
             let fresh = try makeQueue(inputDeviceUID: inputDeviceUID)
+            audioLock.lock()
             self.queue = fresh
+            audioLock.unlock()
             let status = AudioQueueStart(fresh, nil)
             if status != noErr {
                 AudioQueueDispose(fresh, true)
+                audioLock.lock()
                 self.queue = nil
+                audioLock.unlock()
                 NSLog("[Lora Voice] Capture queue rebuild start failed: \(status)")
             }
         } catch {
@@ -381,17 +508,21 @@ final class AudioRecorder {
         // transition, not a real failure. Non-Bluetooth devices keep retrying because no
         // buffers there usually means a genuine capture setup failure.
         if !monitoringBluetoothInput {
-            scheduleCaptureWatchdog(inputDeviceUID: inputDeviceUID)
+            scheduleCaptureWatchdog(session: session, inputDeviceUID: inputDeviceUID)
         }
     }
 
     /// Duration of continuous non-speech audio at the end of the active recording, or `nil`
-    /// when speech activity tracking is unavailable or no speech has been detected yet.
+    /// when no speech has been detected yet. Works whether Auto Gain is enabled or not.
     var trailingSilenceMilliseconds: Double? {
         audioLock.lock()
         defer { audioLock.unlock() }
-        guard autoGainEnabled, audioConditioner.hasDetectedSpeech else { return nil }
-        return audioConditioner.trailingSilenceMilliseconds
+        if autoGainEnabled {
+            guard audioConditioner.hasDetectedSpeech else { return nil }
+            return audioConditioner.trailingSilenceMilliseconds
+        }
+        guard rawHasDetectedSpeech else { return nil }
+        return sampleRate > 0 ? (Double(rawTrailingSilenceSamples) / sampleRate) * 1000.0 : nil
     }
 
     /// Stops accepting captured frames and synchronizes with any callback already forwarding its
@@ -439,11 +570,32 @@ final class AudioRecorder {
         let maxRMS = capturedMaxRMS
         let peak = capturedPeak
         let bufferCount = capturedBufferCount
+        let firstAudioMs: Double? = {
+            guard let firstAudioUptime, captureRequestUptime > 0 else { return nil }
+            guard firstAudioUptime >= captureRequestUptime else { return 0 }
+            return (Double(firstAudioUptime - captureRequestUptime) / 1_000_000 * 10).rounded() / 10
+        }()
+        let leadingZeroMs = (Double(leadingZeroSampleCount) / sampleRate * 1000 * 10).rounded() / 10
+        let rebuildCount = captureRebuildAttempts
+        let wasBluetooth = monitoringBluetoothInput
         audioData = Data()
         capturedBufferCount = 0
         capturedPeak = 0
         capturedMaxRMS = 0
+        captureRequestUptime = 0
+        firstAudioUptime = nil
+        hasReceivedNonZeroAudio = false
+        leadingZeroSampleCount = 0
+        rawHasDetectedSpeech = false
+        rawTrailingSilenceSamples = 0
         audioLock.unlock()
+
+        lastCaptureDiagnostics = CaptureDiagnostics(
+            isBluetooth: wasBluetooth,
+            firstAudioMs: firstAudioMs,
+            leadingZeroMs: leadingZeroMs,
+            watchdogRebuilds: rebuildCount
+        )
 
         if shouldScheduleWarmExpiry {
             scheduleWarmExpiry(after: warmDuration)
@@ -457,8 +609,11 @@ final class AudioRecorder {
         let deviceName = MicrophoneStore.shared.cachedDeviceName(forUID: stoppedDeviceUID)
         let captureSeconds = Double(data.count / MemoryLayout<Float>.size) / sampleRate
         let signal = maxRMS >= Self.usableSignalRMS ? "ok" : "NONE"
-        NSLog("[Lora Voice] Mic capture summary: '%@' %.2fs buffers=%d peak=%.4f maxRMS=%.4f signal=%@",
-              deviceName, captureSeconds, bufferCount, peak, maxRMS, signal)
+        NSLog("[Lora Voice] Mic capture summary: '%@' %.2fs buffers=%d peak=%.4f maxRMS=%.4f bt=%@ firstAudio=%@ms leadingZero=%.0fms rebuilds=%d signal=%@",
+              deviceName, captureSeconds, bufferCount, peak, maxRMS,
+              wasBluetooth ? "yes" : "no",
+              firstAudioMs.map { String(format: "%.0f", $0) } ?? "nil",
+              leadingZeroMs, rebuildCount, signal)
 
         self.currentFileURL = nil
         activeInputDeviceUID = nil
@@ -555,6 +710,30 @@ final class AudioRecorder {
         // live transcription, the level meter, and the persisted WAV all agree.
         let sampleCount = byteCount / MemoryLayout<Float>.size
         let samples = buffer.pointee.mAudioData.assumingMemoryBound(to: Float.self)
+
+        // While a cold Bluetooth mic is still negotiating HFP/SCO (~350–650 ms), CoreAudio
+        // delivers all-zero buffers. Skip appending/streaming those dead zero frames so we
+        // don't upload half a second of digital silence or bloat the WAV, while still
+        // counting buffers so the watchdog knows CoreAudio is alive.
+        if !hasReceivedNonZeroAudio {
+            var rawPeak: Float = 0
+            for index in 0..<sampleCount {
+                rawPeak = max(rawPeak, abs(samples[index]))
+            }
+            if rawPeak < Self.nonZeroSampleThreshold {
+                capturedBufferCount += 1
+                if monitoringBluetoothInput {
+                    leadingZeroSampleCount += sampleCount
+                    audioLock.unlock()
+                    AudioQueueEnqueueBuffer(queue, buffer, 0, nil)
+                    return
+                }
+            } else {
+                hasReceivedNonZeroAudio = true
+                firstAudioUptime = DispatchTime.now().uptimeNanoseconds
+            }
+        }
+
         if autoGainEnabled {
             audioConditioner.processChunk(samples, count: sampleCount)
         }
@@ -566,6 +745,15 @@ final class AudioRecorder {
             sum += sample * sample
         }
         let rms = sampleCount > 0 ? (sum / Float(sampleCount)).squareRoot() : 0
+
+        if !autoGainEnabled {
+            if rms >= Self.rawSpeechRMSThreshold {
+                rawHasDetectedSpeech = true
+                rawTrailingSilenceSamples = 0
+            } else if rawHasDetectedSpeech {
+                rawTrailingSilenceSamples += sampleCount
+            }
+        }
 
         let bytes = buffer.pointee.mAudioData.assumingMemoryBound(to: UInt8.self)
         audioData.append(bytes, count: byteCount)

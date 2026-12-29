@@ -30,6 +30,12 @@ struct DictationDiagnostics: Codable, Equatable, Sendable {
     let micStartMs: Double?
     /// `"warm"`, `"prepared"`, or `"cold"`.
     let micStartPath: String?
+    let isBluetoothMic: Bool?
+    /// Milliseconds from recording request until the first non-zero audio frame arrived.
+    let firstAudioMs: Double?
+    /// Milliseconds of leading all-zero frames skipped while Bluetooth SCO negotiated.
+    let leadingZeroMs: Double?
+    let watchdogRebuilds: Int?
     let liveStartMs: Double?
     let tailSettingMs: Int?
     let tailActualMs: Double?

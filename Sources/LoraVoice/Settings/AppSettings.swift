@@ -23,6 +23,7 @@ struct DailyDictationStat: Identifiable {
 /// the next recording fast without storing idle audio. `never` preserves the old behavior.
 enum MicrophoneWarmDuration: Int, CaseIterable, Identifiable {
     case never = 0
+    case oneMinute = 1
     case fiveMinutes = 5
     case fifteenMinutes = 15
     case thirtyMinutes = 30
@@ -33,6 +34,7 @@ enum MicrophoneWarmDuration: Int, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .never: return "Never"
+        case .oneMinute: return "1 min"
         case .fiveMinutes: return "5 min"
         case .fifteenMinutes: return "15 min"
         case .thirtyMinutes: return "30 min"
