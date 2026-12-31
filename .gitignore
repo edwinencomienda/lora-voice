@@ -7,3 +7,6 @@
 .env.prod
 *.dmg
 build/
+# Offline mode (scripts/build-tinyasr.sh)
+vendor/
+Sources/LoraVoice/Resources/TinyASR/

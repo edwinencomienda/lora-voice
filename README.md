@@ -58,6 +58,18 @@ directly for what you use.
 - No telemetry: nothing leaves your Mac except the audio you dictate (and a once-a-day check
   for a new version, which you can turn off)
 
+## Offline mode (experimental)
+
+Turn on **Settings → AssemblyAI → Offline mode** to transcribe on your Mac with
+[TinyASR](https://github.com/dkaraush/tinyasr) (Apache-2.0). No audio is sent anywhere and no
+API key is needed. It is English-only here, has no live preview, and skips AssemblyAI's cleanup
+of fillers, self-corrections and lists.
+
+Building from source now needs [Rust](https://rustup.rs): `make` runs
+`scripts/build-tinyasr.sh`, which fetches a pinned TinyASR commit, builds it and unpacks the
+model (about 35 MB in the app). Run that script once before calling `swift build` or
+`swift test` directly.
+
 ## Requirements
 
 - macOS 14 Sonoma or later

@@ -44,15 +44,19 @@ define stamp_sdk
 	fi
 endef
 
-.PHONY: build dev release bundle run run-app install prod clean icon
+.PHONY: build dev release bundle run run-app install prod clean icon tinyasr
 
-build:
+# Offline mode's library and model; does nothing once built.
+tinyasr:
+	@scripts/build-tinyasr.sh
+
+build: tinyasr
 	@echo "Building $(APP_NAME) (debug)..."
 	@swift build
 	$(call stamp_sdk,$(DEBUG_BIN))
 	@codesign --force --sign - --identifier $(BUNDLE_ID) $(DEBUG_BIN) 2>/dev/null || true
 
-release:
+release: tinyasr
 	@echo "Building $(APP_NAME) (release)..."
 	@swift build -c release $(SWIFT_RELEASE_FLAGS)
 
@@ -84,7 +88,7 @@ run: build
 # Development run with a STABLE signature (signs the debug binary with your dev cert,
 # set CODESIGN_IDENTITY in .env). Useful when you want the debug build to keep a
 # consistent code identity across rebuilds; plain `swift run` / `make run` also work.
-dev:
+dev: tinyasr
 	@echo "Building $(APP_NAME) (debug)..."
 	@swift build
 	$(call stamp_sdk,$(DEBUG_BIN))

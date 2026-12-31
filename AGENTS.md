@@ -44,6 +44,8 @@ requests on fast mode when changing formatting instructions or request configura
 Lora Voice is open source and uses one engine: the AssemblyAI Dictation API
 (`AssemblyAIDictationTranscriber`). AssemblyAI does the formatting/rewrite, so there is no
 separate AI post-processing step; don't reintroduce other providers or a cleanup LLM.
+The one exception, approved as a proof of concept, is the opt-in offline mode
+(`TinyASRTranscriber`, on-device TinyASR; build its library with `scripts/build-tinyasr.sh`).
 `PostProcessingStatus` keeps legacy cases only so old saved history still decodes.
 
 ## Dev workflow notes

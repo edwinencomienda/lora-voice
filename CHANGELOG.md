@@ -9,6 +9,7 @@ for how releases are made.
 
 ### Added
 
+- Experimental offline mode that transcribes on your Mac with TinyASR, with no API key.
 - Added a 1-minute option to Keep microphone warm in Settings → Microphone, with Bluetooth wake guidance when a Bluetooth mic is active.
 - Show an optional two-line draft above the recorder in Settings → Appearance. Preview is off by default and incurs an extra AssemblyAI charge.
 - Choose a flowing wave (the default) or spring bars for the recorder in Settings → Appearance.

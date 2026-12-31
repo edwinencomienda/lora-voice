@@ -16,9 +16,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private lazy var recorder = AudioRecorder(status: recordingStatus)
     private lazy var indicator = RecordingIndicatorWindow(status: recordingStatus)
     private let appSettings = AppSettings.shared
-    private lazy var transcriber: Transcribing = AssemblyAIDictationTranscriber(settings: appSettings)
+    private lazy var transcriber: Transcribing = makeTranscriber()
     /// Shown in the recording indicator and saved with each history item.
-    private static let transcriptionModelName = "AssemblyAI Dictation"
+    private var transcriptionModelName: String {
+        transcriber is TinyASRTranscriber ? "TinyASR (offline)" : "AssemblyAI Dictation"
+    }
     private var statusItem: NSStatusItem?
     private var dictationTimeItem: NSMenuItem?
     private var dictationCountItem: NSMenuItem?
@@ -145,7 +147,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         DispatchQueue.main.async { [appSettings] in _ = appSettings.learnedTerms }
 
         // First run (or no API key yet): walk through the few things Lora Voice needs.
-        if !appSettings.hasCompletedOnboarding || !appSettings.hasAssemblyAIApiKey {
+        NotificationCenter.default.addObserver(
+            forName: AppSettings.offlineModeDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.rebuildTranscriber()
+                self?.prewarmTranscriberIfPossible()
+            }
+        }
+
+        if !appSettings.hasCompletedOnboarding || !appSettings.canDictate {
             showOnboarding()
         }
     }
@@ -352,7 +363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func startRecording() {
         // Without a key the request would fail after the user finished speaking. Send them to
         // setup instead of recording audio that can't be transcribed.
-        guard appSettings.hasAssemblyAIApiKey else {
+        guard appSettings.canDictate else {
             showOnboarding()
             return
         }
@@ -481,7 +492,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func prepareRecordingUIAndContext() {
-        recordingStatus.modelName = Self.transcriptionModelName
+        recordingStatus.modelName = transcriptionModelName
         recordingStatus.microphoneName = ""
         recordingStatus.targetAppName = ""
         recordingStatus.targetAppBundleID = ""
@@ -727,7 +738,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 defer { releaseCue?.cancel() }
 
                 let audioDuration = recording.duration
-                let transcriptionModelName = Self.transcriptionModelName
+                let transcriptionModelName = self.transcriptionModelName
                 print("[Lora Voice] Stop overhead alongside transcription: \(Int(Date().timeIntervalSince(stopRequestedAt) * 1000))ms (tail setting \(tailSettingMs)ms)")
 
                 // If the engine still needs setup, show "Preparing model…" while it runs
@@ -1503,7 +1514,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// Tears down the current transcriber and builds a fresh one, e.g. after the API key changes.
     private func rebuildTranscriber() {
         transcriber.stop()
-        transcriber = AssemblyAIDictationTranscriber(settings: appSettings)
+        transcriber = makeTranscriber()
+    }
+
+    private func makeTranscriber() -> Transcribing {
+        appSettings.offlineMode
+            ? TinyASRTranscriber(settings: appSettings)
+            : AssemblyAIDictationTranscriber(settings: appSettings)
     }
 
     private func prewarmTranscriberIfPossible() {
@@ -1516,7 +1533,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         do {
             let start = Date()
             try await transcriber.prewarm()
-            print("[Lora Voice] \(Self.transcriptionModelName) ready in \(Self.formatSeconds(Date().timeIntervalSince(start)))")
+            print("[Lora Voice] \(transcriptionModelName) ready in \(Self.formatSeconds(Date().timeIntervalSince(start)))")
         } catch {
             print("[Lora Voice] Prewarm failed: \(error.localizedDescription)")
         }

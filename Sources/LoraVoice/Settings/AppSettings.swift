@@ -114,6 +114,21 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    /// Transcribe on this Mac with TinyASR instead of AssemblyAI. Off by default.
+    var offlineMode: Bool {
+        get { PreferencesStore.shared.bool(forKey: "offlineMode") }
+        set {
+            objectWillChange.send()
+            PreferencesStore.shared.set(newValue, forKey: "offlineMode")
+            NotificationCenter.default.post(name: Self.offlineModeDidChange, object: nil)
+        }
+    }
+
+    static let offlineModeDidChange = Notification.Name("OfflineModeDidChange")
+
+    /// Offline mode needs no key.
+    var canDictate: Bool { offlineMode || hasAssemblyAIApiKey }
+
     var livePreview: Bool {
         get { PreferencesStore.shared.bool(forKey: "livePreview") }
         set {

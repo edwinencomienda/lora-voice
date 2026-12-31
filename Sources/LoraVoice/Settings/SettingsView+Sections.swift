@@ -9,6 +9,13 @@ extension SettingsView {
     var assemblyAISection: some View {
         Form {
             Section {
+                Toggle(isOn: binding(\.offlineMode)) {
+                    Text("Offline mode (experimental)")
+                    Text("Transcribes on this Mac with TinyASR. No live preview, and no cleanup of fillers or self-corrections.")
+                }
+            }
+
+            Section {
                 VStack(alignment: .leading, spacing: 10) {
                     APIKeyField(key: binding(\.assemblyAIApiKey) { _ in keyCheck = .idle })
                     HStack(spacing: 10) {

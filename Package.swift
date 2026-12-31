@@ -18,10 +18,28 @@ let package = Package(
                 .swiftLanguageMode(.v5)
             ]
         ),
+        // Offline mode. Run scripts/build-tinyasr.sh first; it builds the static library.
+        .target(
+            name: "CTinyASR",
+            path: "Sources/CTinyASR",
+            linkerSettings: [
+                .unsafeFlags(["-L\(Context.packageDirectory)/vendor/tinyasr/lib"]),
+                .linkedLibrary("tinyasr")
+            ]
+        ),
+        .target(
+            name: "LoraVoiceTinyASR",
+            dependencies: ["CTinyASR", "LoraVoiceCore"],
+            path: "Sources/LoraVoiceTinyASR",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
+        ),
         .executableTarget(
             name: "LoraVoice",
             dependencies: [
-                "LoraVoiceCore"
+                "LoraVoiceCore",
+                "LoraVoiceTinyASR"
             ],
             path: "Sources/LoraVoice",
             exclude: [
@@ -39,7 +57,7 @@ let package = Package(
         ),
         .testTarget(
             name: "LoraVoiceTests",
-            dependencies: ["LoraVoiceCore"],
+            dependencies: ["LoraVoiceCore", "LoraVoiceTinyASR"],
             path: "Tests/LoraVoiceTests"
         )
     ]

@@ -6,7 +6,7 @@ import SwiftUI
 
 extension SettingsView {
     var setupIsComplete: Bool {
-        settings.hasAssemblyAIApiKey && permissions.microphoneGranted && permissions.accessibilityGranted
+        settings.canDictate && permissions.microphoneGranted && permissions.accessibilityGranted
     }
 
     var homeSection: some View {
@@ -114,7 +114,7 @@ extension SettingsView {
 
     private var missingSetupSummary: String {
         var missing: [String] = []
-        if !settings.hasAssemblyAIApiKey { missing.append("an AssemblyAI API key") }
+        if !settings.canDictate { missing.append("an AssemblyAI API key") }
         if !permissions.microphoneGranted { missing.append("microphone access") }
         if !permissions.accessibilityGranted { missing.append("Accessibility access") }
         return "Lora Voice still needs " + ListFormatter.localizedString(byJoining: missing) + "."
